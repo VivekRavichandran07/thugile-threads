@@ -1013,7 +1013,7 @@ em,i,cite,.first-order-offer h2 em{font-style:normal}
 @media(max-width:860px){.product-detail{grid-template-columns:1fr}.product-detail .product-popup-details{position:static}.product-related-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Keep the full maroon outline (incl. bottom edge) on Add to bag, especially during the white hover sweep. */
-:is(.buy button[data-item],.add-to-bag-btn):not(:disabled){border:1px solid #800020!important}
+:is(.buy button[data-item],.add-to-bag-btn):not(:disabled){border:1px solid var(--shop-olive,#5d6334)!important}
 
 /* Product cards: price, Add to bag and Size Guide share one right-hand column,
    so the card body stays compact and every row of images is evenly spaced. */
@@ -1141,4 +1141,200 @@ em,i,cite,.first-order-offer h2 em{font-style:normal}
 .testimonial-carousel-button:hover:not(:disabled){transform:scale(1.06);background:var(--ink);color:#fff}
 .testimonial-carousel-button:disabled{opacity:.38;cursor:default}
 .testimonial-carousel-button:focus-visible,.testimonial-grid:focus-visible{outline:3px solid var(--terracotta);outline-offset:3px}
+
+/* Textile-inspired storefront accents. */
+:root {
+  --shop-ivory: #f3ebdd;
+  --shop-malai: #f6e7ce;
+  --shop-indigo: #243b62;
+  --shop-mehroon: #702c36;
+  --shop-jamun: #4c274e;
+  --shop-ink: #351e28;
+  --shop-olive: #5d6334;
+  --shop-bronze: #9b6b3d;
+  --shop-pista: #b7c4a0;
+  --shop-lilac: #d7c8e5;
+  --shop-mist: #b7d1ea;
+  --shop-gold: #d89a2b;
+  --shop-slate: #545563;
+  --shop-firoza: #3b9293;
+  --shop-sandstone: #d8c1a5;
+  --shop-lac-red: #963f43;
+}
+
+.size-option {
+  background: var(--shop-ivory);
+  color: var(--shop-olive);
+  border-color: var(--shop-olive);
+  box-shadow: none;
+}
+.size-option:hover:not(:disabled) {
+  background: var(--shop-pista);
+  color: var(--shop-ink);
+}
+.size-option.selected,
+.size-option.selected:hover:not(:disabled) {
+  background: var(--shop-olive);
+  color: var(--shop-ivory);
+  border-color: var(--shop-olive);
+}
+:is(.product-info .size-guide-btn, .size-guide-btn, .buy button.size-guide-btn) {
+  background: var(--shop-bronze);
+  color: #fff;
+  border-color: var(--shop-bronze);
+  box-shadow: none;
+}
+:is(.product-info .size-guide-btn, .size-guide-btn, .buy button.size-guide-btn):hover {
+  background: var(--shop-ivory);
+  color: var(--shop-ink);
+  opacity: 1;
+}
+
+:is(.buy button[data-item], .add-to-bag-btn):not(:disabled) {
+  background: var(--shop-olive);
+  color: var(--shop-ivory);
+}
+:is(.buy button[data-item], .add-to-bag-btn):not(:disabled)::before {
+  content: none;
+}
+:is(.buy button[data-item], .add-to-bag-btn):not(:disabled):is(:hover, :focus-visible) {
+  background: var(--shop-ivory);
+  color: var(--shop-olive);
+}
+.checkout-btn,
+.checkout-page .place-order-btn {
+  background: var(--shop-firoza);
+  color: #0b191a;
+  box-shadow: inset 0 -2px var(--shop-gold);
+}
+.checkout-btn:is(:hover, :focus-visible):not(:disabled),
+.checkout-page .place-order-btn:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--shop-slate);
+  color: var(--shop-ivory);
+  opacity: 1;
+}
+.checkout-page .selected-address-display {
+  background: var(--shop-ivory);
+  color: var(--shop-ink);
+  border-color: #bba58b;
+}
+.checkout-page .cart-total-row {
+  border-top-color: var(--shop-indigo);
+  color: var(--shop-indigo);
+}
+
+.collection-card {
+  --caption-bg: var(--shop-indigo);
+  --caption-text: var(--shop-ivory);
+  --caption-accent: var(--shop-gold);
+}
+.collection-card[data-category="Festive Wear"],
+.collection-card[data-category="Raw Silk"] {
+  --caption-bg: var(--shop-jamun);
+}
+.collection-card[data-category="Office Wear"],
+.collection-card[data-category="Coord Set"] {
+  --caption-bg: var(--shop-mist);
+  --caption-text: var(--shop-indigo);
+  --caption-accent: var(--shop-indigo);
+}
+.collection-card[data-category="Pure Cotton Collections"] {
+  --caption-bg: var(--shop-pista);
+  --caption-text: var(--shop-ink);
+  --caption-accent: var(--shop-olive);
+}
+.collection-card[data-category="Casual Kurtas"],
+.collection-card[data-category="Embroidered"] {
+  --caption-bg: var(--shop-lilac);
+  --caption-text: var(--shop-jamun);
+  --caption-accent: var(--shop-jamun);
+}
+.collection-card[data-category="Ethnic Wear"],
+.collection-card[data-category="Block Print"] {
+  --caption-bg: var(--shop-mehroon);
+}
+.collection-card::after {
+  background: linear-gradient(transparent 25%, rgba(53, 30, 40, .26));
+}
+.collection-card > div {
+  background: var(--caption-bg);
+  border-top: 2px solid var(--caption-accent);
+  color: var(--caption-text);
+}
+.collection-card h3,
+.collection-card p {
+  color: var(--caption-text);
+}
+.collection-card .card-arrow {
+  background: var(--shop-malai);
+  color: var(--shop-mehroon);
+  text-shadow: none;
+  box-shadow: 0 6px 16px rgba(53, 30, 40, .22);
+}
+.collection-card:hover .card-arrow {
+  background: var(--shop-gold);
+  color: var(--shop-ink);
+  filter: none;
+}
+
+.catalog-size-filter {
+  background: var(--shop-ivory);
+  color: var(--shop-ink);
+  border-color: #bba58b;
+}
+.catalog-size-filter legend,
+.catalog-filter-reset {
+  color: var(--shop-indigo);
+}
+.catalog-size-option input {
+  background: var(--shop-ivory);
+  border-color: var(--shop-slate);
+}
+.catalog-size-option input:checked { border-color: var(--shop-olive); }
+.catalog-size-option small { color: var(--shop-slate); }
+.catalog-price-slider { accent-color: var(--shop-olive); }
+.catalog-price-inputs input {
+  background: #fffaf2;
+  border-color: #927a60;
+  color: var(--shop-ink);
+}
+
+.cart-quantity {
+  background: var(--shop-sandstone);
+  border-color: var(--shop-lac-red);
+}
+.cart-quantity output,
+.product-popup-quantity output {
+  color: var(--shop-ink);
+}
+.cart-quantity button,
+.product-popup-quantity button {
+  background: var(--shop-mehroon);
+  color: var(--shop-ivory);
+  border-color: var(--shop-mehroon);
+  border-radius: 50%;
+}
+.product-popup-quantity button:hover:not(:disabled) {
+  background: var(--shop-jamun);
+  color: var(--shop-ivory);
+}
+.cart-quantity button[data-cart-quantity="-1"] {
+  background: var(--shop-lac-red);
+  color: var(--shop-ivory);
+}
+.cart-quantity button[data-cart-quantity="1"] {
+  background: var(--shop-indigo);
+  color: var(--shop-ivory);
+}
+.cart-item-remove {
+  color: var(--shop-mehroon);
+}
+
+:is(.size-option, .product-info .size-guide-btn, .buy button[data-item], .add-to-bag-btn,
+    .checkout-btn, .checkout-page .place-order-btn, .collection-card,
+    .catalog-size-option input, .catalog-price-inputs input, .catalog-price-slider,
+    .catalog-filter-reset, .cart-quantity button, .product-popup-quantity button):focus-visible {
+  outline: 2px solid var(--shop-indigo);
+  outline-offset: 3px;
+}
 @media(max-width:640px){.testimonials{padding:44px 4vw 64px}.testimonial-carousel{grid-template-columns:34px minmax(0,1fr) 34px;gap:8px}.testimonial-carousel-button{width:34px;height:34px}.testimonial-carousel-button svg{width:18px;height:18px}.testimonial-grid{gap:12px;padding-bottom:16px}.testimonial{flex-basis:100%;min-height:230px;padding:20px 16px}}
