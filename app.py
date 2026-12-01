@@ -1057,7 +1057,11 @@ def product_page_images(product):
 @app.route("/shop/p/<slug>")
 @app.route("/shop/p/<slug>/")
 def product_page(slug):
-    product = next((item for item in store_catalog() if item["slug"] == slug), None)
+    catalog = store_catalog()
+    product_index, product = next(
+        ((index, item) for index, item in enumerate(catalog) if item["slug"] == slug),
+        (0, None),
+    )
     if product is None:
         abort(404)
     base_url = app.config["PUBLIC_BASE_URL"]
@@ -1101,7 +1105,12 @@ def product_page(slug):
     ]
     structured[0] = {key: value for key, value in structured[0].items() if value is not None}
     json_ld = json.dumps(structured, ensure_ascii=True, separators=(",", ":")).replace("<", "\\u003c")
-    related = [item for item in store_catalog() if item["slug"] != slug and item["in_stock"]][:4]
+    recommendations = [item for item in catalog if item["slug"] != slug and item["in_stock"]][:4]
+    related = []
+    for index, item in enumerate(recommendations):
+        gallery = product_page_images(item)
+        cover_index = (product_index + index) % len(gallery)
+        related.append({**item, "image_url": gallery[cover_index]})
     return render_template(
         "product.html",
         product=product,
