@@ -236,11 +236,21 @@ def protect_mutating_requests():
     return None
 
 
+app.config["CSP_MODE"] = os.getenv("CSP_MODE", "report-only").strip().lower()
+if app.config["CSP_MODE"] not in {"legacy", "report-only", "enforce"}:
+    raise RuntimeError("CSP_MODE must be legacy, report-only, or enforce.")
+
+
+@app.template_global()
+def csp_nonce():
+    if "csp_nonce" not in g:
+        g.csp_nonce = secrets.token_urlsafe(24)
+    return g.csp_nonce
+
+
 @app.after_request
 def add_security_headers(response):
-    # Existing templates use inline scripts, styles and event handlers.
-    # Keep those working while restricting external code and blocking embedding.
-    response.headers.setdefault("Content-Security-Policy", "; ".join([
+    policy = "; ".join([
         "default-src 'self'",
         "base-uri 'self'",
         "object-src 'none'",
@@ -252,7 +262,21 @@ def add_security_headers(response):
         "img-src 'self' data: https:",
         "connect-src 'self' https://accounts.google.com https://*.cashfree.com",
         "frame-src https://accounts.google.com https://*.cashfree.com",
-    ]))
+    ])
+    mode = app.config["CSP_MODE"]
+    if mode == "legacy":
+        response.headers.setdefault("Content-Security-Policy", policy)
+    else:
+        stricter_policy = policy.replace(
+            "script-src 'self' 'unsafe-inline'",
+            f"script-src 'self' 'nonce-{csp_nonce()}'",
+            1,
+        )
+        if mode == "enforce":
+            response.headers.setdefault("Content-Security-Policy", stricter_policy)
+        else:
+            response.headers.setdefault("Content-Security-Policy", policy)
+            response.headers.setdefault("Content-Security-Policy-Report-Only", stricter_policy)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -457,7 +481,7 @@ def product_item_list_json_ld():
 def version_storefront_script(response):
     if response.mimetype == "text/html" and not response.direct_passthrough:
         html = response.get_data(as_text=True)
-        for filename in ("script.js", "style.css"):
+        for filename in ("script.js", "style.css", "checkout.js", "shipping.js", "reset-password.js"):
             asset_path = os.path.join(app.static_folder, "storefront", filename)
             with open(asset_path, "rb") as asset_file:
                 version = hashlib.sha256(asset_file.read()).hexdigest()[:12]

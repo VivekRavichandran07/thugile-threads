@@ -211,3 +211,32 @@ def test_csp_restricts_external_code_and_embedding(security_client, path):
     assert "https://accounts.google.com" in policy
     assert "https://sdk.cashfree.com" in policy
     assert "'unsafe-eval'" not in policy
+
+
+@pytest.mark.parametrize("mode", ["legacy", "report-only", "enforce"])
+def test_csp_rollout_modes(security_client, monkeypatch, mode):
+    client, _ = security_client
+    monkeypatch.setitem(app.config, "CSP_MODE", mode)
+    response = client.get("/shop/collections")
+    assert response.status_code == 200
+
+    enforced = response.headers["Content-Security-Policy"]
+    reported = response.headers.get("Content-Security-Policy-Report-Only")
+    if mode != "enforce":
+        assert "script-src 'self' 'unsafe-inline'" in enforced
+    if mode == "legacy":
+        assert reported is None
+        return
+
+    policy = reported if mode == "report-only" else enforced
+    if mode == "enforce":
+        assert reported is None
+    script_policy = next(directive for directive in policy.split("; ") if directive.startswith("script-src "))
+    assert "'unsafe-inline'" not in script_policy
+    assert "https://accounts.google.com" in script_policy
+    assert "https://sdk.cashfree.com" in script_policy
+    nonce = next(source[7:-1] for source in script_policy.split() if source.startswith("'nonce-"))
+    assert f'<script nonce="{nonce}">' in response.get_data(as_text=True)
+    assert f"'nonce-{nonce}'" not in client.get("/shop/collections").headers[
+        "Content-Security-Policy-Report-Only" if mode == "report-only" else "Content-Security-Policy"
+    ]

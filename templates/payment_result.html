@@ -18,7 +18,7 @@
     <a href="/shop/orders">View my orders</a>
     <a href="/shop/">Continue shopping</a>
   </main>
-  <script>
+  <script nonce="{{ csp_nonce() }}">
     (async function verifyPayment() {
       const params = new URLSearchParams(window.location.search);
       const orderId = params.get('order_id');

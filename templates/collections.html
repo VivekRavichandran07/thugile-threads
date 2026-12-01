@@ -316,7 +316,7 @@
   <div class="toast" id="toast" role="status"></div>
 
   <script src="{{ url_for('static', filename='storefront/script.js') }}"></script>
-  <script>
+  <script nonce="{{ csp_nonce() }}">
     const collectionsGrid = document.getElementById('collections-grid');
     const filteredProducts = document.getElementById('filtered-products');
     const filteredTitle = document.getElementById('filtered-title');

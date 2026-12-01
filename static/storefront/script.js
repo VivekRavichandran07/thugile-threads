@@ -370,6 +370,13 @@ function addToBag(name, price, size, image_url, quantity = 1, product_id = null)
   toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
 }
 
+document.getElementById('checkout-items')?.addEventListener('click', event => {
+  const button = event.target.closest('.cart-item-remove');
+  if (!button) return;
+  removeFromBag(Number(button.dataset.idx));
+  renderCheckout();
+});
+
 function removeFromBag(index) {
   bag.splice(index, 1);
   saveCart();
@@ -1533,7 +1540,7 @@ function renderCheckout() {
         <p class="cart-item-name">${escapeHtml(item.name)}</p>
         <p class="cart-item-meta">Size: ${escapeHtml(item.size || 'M')} · ${rupees(item.price)} each</p>
         ${cartQuantityControls(item, idx)}
-        <button class="cart-item-remove" data-idx="${idx}" onclick="removeFromBag(${idx}); renderCheckout();">Remove</button>
+        <button class="cart-item-remove" data-idx="${idx}">Remove</button>
       </div>
       <strong>${rupees(item.price * item.qty)}</strong>
     </div>

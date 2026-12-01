@@ -99,7 +99,7 @@
   <div class="toast" id="toast" role="status"></div>
 
   <script src="{{ url_for('static', filename='storefront/script.js') }}"></script>
-  <script>
+  <script nonce="{{ csp_nonce() }}">
     async function loadOrdersPage() {
       const list = document.getElementById('orders-list');
       if (!currentUser) {
