@@ -286,7 +286,7 @@ function updateCartUI() {
 
 function cartQuantityControls(item, index) {
   return `<div class="cart-quantity" role="group" aria-label="Quantity for ${escapeHtml(item.name)}">
-    <button type="button" data-cart-quantity="-1" data-idx="${index}" aria-label="Decrease quantity" ${item.qty <= 1 ? 'disabled' : ''}>−</button>
+    <button type="button" data-cart-quantity="-1" data-idx="${index}" aria-label="${item.qty <= 1 ? 'Remove item' : 'Decrease quantity'}">−</button>
     <output aria-label="Quantity" aria-live="polite">${item.qty}</output>
     <button type="button" data-cart-quantity="1" data-idx="${index}" aria-label="Increase quantity" ${item.qty >= 100 ? 'disabled' : ''}>+</button>
   </div>`;
@@ -294,10 +294,19 @@ function cartQuantityControls(item, index) {
 
 function changeCartQuantity(index, delta) {
   if (!Number.isInteger(index) || !bag[index] || ![-1, 1].includes(delta)) return;
-  const quantity = Math.max(1, Math.min(100, Number(bag[index].qty) + delta));
-  if (quantity === bag[index].qty) return;
-  bag[index].qty = quantity;
-  saveCart();
+  if (delta > 0 && !currentUser) {
+    openAuthModal();
+    return;
+  }
+  const previous = Number(bag[index].qty);
+  const quantity = Math.min(100, previous + delta);
+  if (quantity === previous) return;
+  if (quantity <= 0) {
+    removeFromBag(index);
+  } else {
+    bag[index].qty = quantity;
+    saveCart();
+  }
   if (document.getElementById('checkout-items')) renderCheckout(false);
 }
 
@@ -605,12 +614,11 @@ async function loadProductReviews(product) {
 }
 
 function openProductPopup(product, recordView = true) {
+  const refreshing = !recordView && currentProduct?.id === product.id;
+  const previousSize = refreshing ? productSizes.querySelector('.size-option.selected')?.dataset.productId : null;
   currentProduct = product;
   if (recordView) trackProductView(product.name);
   currentImageIndex = 0;
-  const quantityOutput = document.getElementById('product-quantity');
-  if (quantityOutput) quantityOutput.value = '1';
-  if (quantityOutput) quantityOutput.textContent = '1';
   productName.textContent = product.name;
   const fabricColor = document.getElementById('product-fabric-color');
   if (fabricColor) {
@@ -628,6 +636,15 @@ function openProductPopup(product, recordView = true) {
     const variant = (product.variants || []).find(item => normalizeCatalogSize(item.size) === s);
     return `<button class="size-option${variant ? '' : ' unavailable'}" data-size="${escapeHtml(s)}" data-product-id="${variant ? variant.id : ''}" ${variant ? '' : 'disabled'}>${escapeHtml(s)}</button>`;
   }).join('');
+  const availableButtons = [...productSizes.querySelectorAll('.size-option:not(:disabled)')];
+  const initialSize = availableButtons.find(button => button.dataset.productId === previousSize) || availableButtons[0];
+  initialSize?.classList.add('selected');
+  if (productQuantity) {
+    const quantity = initialSize
+      ? (initialSize.dataset.productId === previousSize ? Number(productQuantity.value) : 1)
+      : 0;
+    setProductQuantity(quantity, Boolean(initialSize));
+  }
   productSizes.querySelectorAll('.size-option').forEach(btn => {
     btn.addEventListener('click', () => {
       productSizes.querySelectorAll('.size-option').forEach(b => b.classList.remove('selected'));
@@ -669,15 +686,10 @@ function openProductPopup(product, recordView = true) {
   notifyButton.hidden = product.in_stock !== false;
   notifyButton.onclick = () => requestAvailability(product.id, notifyButton);
   productAddToBag.onclick = () => {
-    const selectedSize = productSizes.querySelector('.size-option.selected');
-    if (!selectedSize) {
-      toast.textContent = 'Please select a size';
-      toast.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
-      return;
-    }
-    const quantity = Math.max(1, Number(document.getElementById('product-quantity')?.textContent || 1));
+    const selectedSize = selectedProductSize();
+    if (!selectedSize) return;
+    const quantity = Number(productQuantity?.value ?? 1);
+    if (quantity < 1) return;
     const variant = (product.variants || []).find(item => item.id === Number(selectedSize.dataset.productId));
     addToBag(
       product.name,
@@ -705,10 +717,35 @@ document.addEventListener('account-updated', () => {
 const productQuantity = document.getElementById('product-quantity');
 const productQuantityDecrease = document.getElementById('product-quantity-decrease');
 const productQuantityIncrease = document.getElementById('product-quantity-increase');
+function selectedProductSize() {
+  const size = productSizes.querySelector('.size-option.selected:not(:disabled)');
+  if (!size) {
+    toast.textContent = 'Please select a size';
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+  }
+  return size;
+}
+
 function updateProductQuantity(delta) {
   if (!productQuantity) return;
-  const next = Math.max(1, Number(productQuantity.textContent || 1) + delta);
-  productQuantity.textContent = String(next);
+  if (delta > 0) {
+    if (!selectedProductSize()) return;
+    if (!currentUser) {
+      openAuthModal();
+      return;
+    }
+  }
+  const next = Math.max(0, Math.min(100, Number(productQuantity.value) + delta));
+  setProductQuantity(next, true);
+}
+
+function setProductQuantity(quantity, sizeAvailable) {
+  productQuantity.value = String(quantity);
+  productQuantityDecrease.disabled = quantity === 0;
+  productQuantityIncrease.disabled = !sizeAvailable || quantity === 100;
+  productAddToBag.setAttribute('aria-disabled', String(!sizeAvailable || quantity === 0));
 }
 if (productQuantityDecrease) productQuantityDecrease.addEventListener('click', () => updateProductQuantity(-1));
 if (productQuantityIncrease) productQuantityIncrease.addEventListener('click', () => updateProductQuantity(1));

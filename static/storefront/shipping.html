@@ -355,7 +355,7 @@
           </button>
           </div>
         `).join('');
-        addressesList.insertAdjacentHTML('afterend', '<button type="button" id="continue-to-payment-btn" aria-describedby="address-selection-error" onclick="continueToPayment()" style="width:100%;margin-top:16px;padding:14px;background:var(--ink);color:#fff;border:0;font:500 12px var(--google-sans);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;">Proceed to pay</button>');
+        addressesList.insertAdjacentHTML('afterend', '<button type="button" id="continue-to-payment-btn" class="checkout-btn" aria-describedby="address-selection-error" onclick="continueToPayment()">Proceed to pay</button>');
       } else {
         addressesList.innerHTML = '<p style="color:#7a6e62;">No saved addresses yet.</p>';
       }
