@@ -1,0 +1,82 @@
+/* Set data-brand-theme on the container. Use the SVG inline for CSS recoloring. */
+:root,
+[data-brand-theme="sage-ink"] {
+  --brand-surface: #F5F2EA;
+  --brand-ink: #22302B;
+  --brand-accent: #5E7F63;
+  --brand-action: #22302B;
+  --brand-on-action: #FFFFFF;
+  --brand-focus: #22302B;
+}
+
+[data-brand-theme="ajrak"] {
+  --brand-surface: #D8C1A5;
+  --brand-ink: #243B62;
+  --brand-accent: #963F43;
+  --brand-action: #243B62;
+  --brand-on-action: #FFFFFF;
+  --brand-focus: #243B62;
+}
+
+[data-brand-theme="kesar"] {
+  --brand-surface: #F6E7CE;
+  --brand-ink: #4C274E;
+  --brand-accent: #D89A2B;
+  --brand-action: #4C274E;
+  --brand-on-action: #FFFFFF;
+  --brand-focus: #4C274E;
+}
+
+[data-brand-theme="pista"] {
+  --brand-surface: #D7C8E5;
+  --brand-ink: #351E28;
+  --brand-accent: #CF8198;
+  --brand-secondary: #B7C4A0;
+  --brand-action: #351E28;
+  --brand-on-action: #FFFFFF;
+  --brand-focus: #351E28;
+}
+
+[data-brand-theme="chai"] {
+  --brand-surface: #C9A47E;
+  --brand-ink: #51352C;
+  --brand-accent: #702C36;
+  --brand-action: #702C36;
+  --brand-on-action: #FFFFFF;
+  --brand-focus: #51352C;
+}
+
+[data-brand-theme="gulab"] {
+  --brand-surface: #B7D1EA;
+  --brand-ink: #351E28;
+  --brand-accent: #5D1E33;
+  --brand-action: #5D1E33;
+  --brand-on-action: #FFFFFF;
+  --brand-focus: #351E28;
+}
+
+[data-brand-theme="surmai"] {
+  --brand-surface: #D8DBE2;
+  --brand-ink: #545563;
+  --brand-accent: #3B9293;
+  --brand-action: #545563;
+  --brand-on-action: #FFFFFF;
+  --brand-focus: #545563;
+}
+
+[data-brand-theme="mehndi"] {
+  --brand-surface: #F3EBDD;
+  --brand-ink: #5D6334;
+  --brand-accent: #9B6B3D;
+  --brand-action: #5D6334;
+  --brand-on-action: #FFFFFF;
+  --brand-focus: #5D6334;
+}
+
+.brand-logo--themed .brand-mark,
+.brand-logo--themed .brand-wordmark { fill: var(--brand-ink); }
+.brand-logo--themed .brand-detail { fill: var(--brand-ink); }
+
+.brand-logo--reversed .brand-mark,
+.brand-logo--reversed .brand-detail,
+.brand-logo--reversed .brand-wordmark { fill: var(--brand-surface); }

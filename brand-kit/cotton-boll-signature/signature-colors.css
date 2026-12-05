@@ -1,0 +1,14 @@
+:root {
+  --tt-mehndi-olive: #5D6334;
+  --tt-gulab-wine: #5D1E33;
+  --tt-zari-bronze: #9B6B3D;
+  --tt-gajra-ivory: #F3EBDD;
+}
+
+.brand-boll,
+.brand-thugile { fill: var(--tt-mehndi-olive); }
+
+.brand-husk,
+.brand-threads { fill: var(--tt-gulab-wine); }
+
+.brand-ampersand { fill: var(--tt-zari-bronze); }
