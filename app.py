@@ -625,6 +625,10 @@ def product_image_variants(name, image_url):
         "rani varnam": "RaniVarnam",
         "pista aura - scallop": "PistaAuraScallop",
         "rose wine": "RoseWine",
+        "mango mist": "MangoMist",
+        "pistachio bloom": "PistachioBloom",
+        "lotus charm": "LotusCharm",
+        "lavender haze": "LavenderHaze",
     }.get((name or "").strip().casefold())
     if gallery_stem:
         gallery = [
