@@ -79,8 +79,8 @@
         <div class="product-popup-gallery-layout">
           <div class="product-popup-thumbnails" id="product-thumbnails"></div>
           <div class="product-popup-gallery-stage">
-            <div class="product-popup-main-image" id="product-main-image"><img src="{{ images[0] }}" alt="{{ product.name }}" width="720" height="960" fetchpriority="high"></div>
-            <div class="product-popup-image-stack" id="product-image-stack" aria-label="Product images">{% for image in images %}<img class="product-stack-image" src="{{ image }}" alt="{{ product.name }} image {{ loop.index }}" loading="lazy">{% endfor %}</div>
+            <div class="product-popup-main-image" id="product-main-image"><img src="{{ images[0] }}" alt="{{ product_image_alt(images[0], product.name) }}" width="720" height="960" fetchpriority="high"></div>
+            <div class="product-popup-image-stack" id="product-image-stack" aria-label="Product images">{% for image in images %}<img class="product-stack-image" src="{{ image }}" alt="{{ product_image_alt(image, product.name) }}" loading="lazy">{% endfor %}</div>
           </div>
         </div>
       </div>
@@ -169,7 +169,7 @@
     <section class="product-related" aria-labelledby="product-related-title">
       <h2 id="product-related-title">You may also like</h2>
       <div class="product-related-grid">
-        {% for item in related %}<a class="product-related-card" href="{{ item.url }}"><img src="{{ item.image_url }}" alt="{{ item.name }}" loading="lazy"><span>{{ item.name }}</span><small>₹ {{ "{:,.0f}".format(item.discounted_price or item.price) }}</small></a>{% endfor %}
+        {% for item in related %}<a class="product-related-card" href="{{ item.url }}"><img src="{{ item.image_url }}" alt="{{ product_image_alt(item.image_url, item.name) }}" loading="lazy"><span>{{ item.name }}</span><small>₹ {{ "{:,.0f}".format(item.discounted_price or item.price) }}</small></a>{% endfor %}
       </div>
     </section>
     {% endif %}

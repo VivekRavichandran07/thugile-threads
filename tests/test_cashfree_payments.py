@@ -30,19 +30,23 @@ def test_monthly_discount_code(month, code, monkeypatch):
 
 
 @pytest.mark.parametrize(("pin", "count", "subtotal", "charge"), [
-    ("635109", 1, "1499", 47),
-    ("635109", 3, "4497", 83),
-    ("635302", 2, "2998", 65),
-    ("635302", 4, "4000", 100),
-    ("600001", 2, "2998", 89),
-    ("641001", 3, "4598.99", 112),
+    ("635109", 1, "1499", 57),
+    ("635109", 3, "4497", 103),
+    ("635302", 2, "2998", 71),
+    ("635302", 4, "4000", 137),
+    ("623522", 1, "1499", 107),
+    ("623522", 2, "2998", 138),
+    ("600001", 2, "2998", 138),
+    ("641001", 3, "4598.99", 189),
     ("641001", 3, "4599", 0),
-    ("500001", 4, "4000", 195),
-    ("560001", 1, "1499", 97),
-    ("400607", 1, "1499", 97),
-    ("400607", 2, "2998", 124),
-    ("682001", 5, "4000", 335),
-    ("744101", 1, "1499", 106),
+    ("500001", 4, "4000", 327),
+    ("560001", 1, "1499", 125),
+    ("400607", 1, "1499", 125),
+    ("400607", 2, "2998", 168),
+    ("682001", 5, "4000", 398),
+    ("682001", 9, "4000", 714),
+    ("682001", 11, "4000", 820),
+    ("744101", 1, "1499", 135),
 ])
 def test_shipping_rates(pin, count, subtotal, charge):
     assert shipping_charge(pin, count, Decimal(subtotal)) == charge
@@ -134,7 +138,7 @@ def test_cashfree_checkout_uses_server_prices_and_confirms_only_verified_payment
     monkeypatch.setattr("app.requests.post", fake_post)
     items = [{"product_id": client.product_id, "qty": 1, "price": 1}]
     quote = client.post("/api/store/checkout/quote", json={"address_id": 1, "items": items})
-    assert quote.json == {"merchandise": 75, "shipping": 65, "total": 140}
+    assert quote.json == {"merchandise": 75, "shipping": 107, "total": 182}
     stale = client.post("/api/payments/cashfree", json={
         "address_id": 1, "items": items, "quoted_total": 75,
     })
@@ -153,7 +157,7 @@ def test_cashfree_checkout_uses_server_prices_and_confirms_only_verified_payment
     assert response.status_code == 200
     data = response.get_json()
     assert payment_request["url"] == "https://sandbox.cashfree.com/pg/orders"
-    assert payment_request["order_amount"] == 140
+    assert payment_request["order_amount"] == 182
     assert payment_request["order_currency"] == "INR"
     assert payment_request["customer_details"]["customer_phone"] == "9876543210"
     assert payment_request["order_meta"]["return_url"].startswith(
@@ -169,7 +173,7 @@ def test_cashfree_checkout_uses_server_prices_and_confirms_only_verified_payment
         lambda *args, **kwargs: FakeResponse({
             "order_id": data["merchant_order_id"],
             "order_status": "PAID",
-            "order_amount": 140,
+            "order_amount": 182,
             "order_currency": "INR",
         }),
     )
@@ -184,7 +188,7 @@ def test_cashfree_checkout_uses_server_prices_and_confirms_only_verified_payment
         "SELECT total_amount, status, payment_state, cashfree_order_id, shipping_charge FROM orders"
     ).fetchone()
     conn.close()
-    assert order == (140.0, "confirmed", "COMPLETED", data["merchant_order_id"], 65)
+    assert order == (182.0, "confirmed", "COMPLETED", data["merchant_order_id"], 107)
     repeated = client.get(f"/api/payments/cashfree/{data['merchant_order_id']}/status")
     assert repeated.status_code == 200
     conn = sqlite3.connect(database_path)
@@ -202,7 +206,7 @@ def test_paid_webhook_sends_separate_order_emails_and_retries_only_failed_copy(c
     })
     order_id = response.json["merchant_order_id"]
     monkeypatch.setattr(app_module.requests, "get", lambda *args, **kwargs: FakeResponse({
-        "order_id": order_id, "order_status": "PAID", "order_amount": 140, "order_currency": "INR",
+        "order_id": order_id, "order_status": "PAID", "order_amount": 182, "order_currency": "INR",
     }))
     delivered = []
     attempts = []
@@ -228,7 +232,7 @@ def test_paid_webhook_sends_separate_order_emails_and_retries_only_failed_copy(c
     assert attempts == ["payment-test@example.com", "thugile.official@gmail.com", "payment-test@example.com"]
     for _, content in delivered:
         for detail in (order_id, "Test Kurta", "payment-test-kurta", "M", "1 Test Street",
-                       "9876543210", "Shipping: ₹65.00", "Total paid: ₹140.00"):
+                       "9876543210", "Shipping: ₹107.00", "Total paid: ₹182.00"):
             assert detail in content
     with sqlite3.connect(database_path) as conn:
         assert conn.execute("SELECT COUNT(*) FROM sales").fetchone() == (1,)
@@ -398,18 +402,18 @@ def test_monthly_discount_is_applied_to_payment_and_sale(cashfree_client, monkey
         "address_id": 1, "discount_code": "DEEPOCT10", "items": payload["items"], "total": 1,
     })
     assert response.status_code == 200
-    assert charged["order_amount"] == 224
+    assert charged["order_amount"] == 273
     # A pending discounted payment reserves eligibility, including simultaneous retries.
     assert client.post("/api/store/discount/validate", json=payload).status_code == 400
     monkeypatch.setattr(app_module.requests, "get", lambda *args, **kwargs: FakeResponse({
         "order_id": response.json["merchant_order_id"], "order_status": "PAID",
-        "order_amount": 224, "order_currency": "INR",
+        "order_amount": 273, "order_currency": "INR",
     }))
     assert client.get(f"/api/payments/cashfree/{response.json['merchant_order_id']}/status").status_code == 200
     with sqlite3.connect(database_path) as conn:
         assert conn.execute(
             "SELECT total_amount, discount_code, discount_amount, shipping_charge FROM orders"
-        ).fetchone() == (224, "DEEPOCT10", 15, 89)
+        ).fetchone() == (273, "DEEPOCT10", 15, 138)
         assert conn.execute("SELECT quantity, selling_price FROM sales").fetchone() == (2, 67.5)
     assert client.post("/api/store/discount/validate", json=payload).status_code == 400
 
@@ -423,7 +427,7 @@ def test_checkout_quote_applies_free_shipping_threshold_after_discount(cashfree_
     quote = client.post("/api/store/checkout/quote", json=payload)
     assert quote.json == {"merchandise": 4599, "shipping": 0, "total": 4599}
     quote = client.post("/api/store/checkout/quote", json={**payload, "discount_code": "DEEPOCT10"})
-    assert quote.json == {"merchandise": 4139.1, "shipping": 65, "total": 4204.1}
+    assert quote.json == {"merchandise": 4139.1, "shipping": 107, "total": 4246.1}
     with sqlite3.connect(database_path) as conn:
         conn.execute("UPDATE user_addresses SET pincode = '000000'")
     assert client.post("/api/store/checkout/quote", json=payload).status_code == 400
@@ -467,7 +471,7 @@ def test_archived_first_order_offer_is_hidden_and_cannot_be_redeemed(cashfree_cl
     assert client.post("/api/payments/cashfree", json={
         "address_id": 1, "items": items, "discount_code": code,
     }).status_code == 400
-    assert client.post("/api/store/checkout/quote", json={"address_id": 1, "items": items}).json["total"] == 140
+    assert client.post("/api/store/checkout/quote", json={"address_id": 1, "items": items}).json["total"] == 182
     monkeypatch.setenv("FIRST_ORDER_DISCOUNT_ENABLED", "true")
     assert 'id="checkout-discount-form"' in client.get("/shop/checkout").get_data(as_text=True)
 

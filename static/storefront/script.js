@@ -661,19 +661,19 @@ function openProductPopup(product, recordView = true) {
 
   const productImage = imageFor(product.image_url, 0, product.name);
   const images = product.image_variants?.length ? product.image_variants : productImageVariants(productImage);
-  productMainImage.innerHTML = `<img src="${images[0]}" alt="${escapeHtml(product.name)}" tabindex="0" role="button" aria-label="Enlarge product photo">`;
+  productMainImage.innerHTML = `<img src="${images[0]}" alt="${escapeHtml(productImageAlt(product, images[0]))}" tabindex="0" role="button" aria-label="Enlarge product photo">`;
   productThumbnails.innerHTML = images.map((img, i) => `
     <button class="thumb ${i === 0 ? 'active' : ''}" data-index="${i}">
       <img src="${img}" alt="View ${i + 1}" loading="lazy">
     </button>
   `).join('');
   productImageStack.innerHTML = images.map((img, i) => `
-    <img class="product-stack-image" tabindex="0" role="button" aria-label="Enlarge product photo" src="${img}" alt="${escapeHtml(product.name)} image ${i + 1}" loading="lazy">
+    <img class="product-stack-image" tabindex="0" role="button" aria-label="Enlarge product photo" src="${img}" alt="${escapeHtml(productImageAlt(product, img))}" loading="lazy">
   `).join('');
 
   const selectProductImage = (imageControl) => {
       currentImageIndex = Number(imageControl.dataset.index);
-      productMainImage.innerHTML = `<img src="${images[currentImageIndex]}" alt="${escapeHtml(product.name)}" tabindex="0" role="button" aria-label="Enlarge product photo">`;
+      productMainImage.innerHTML = `<img src="${images[currentImageIndex]}" alt="${escapeHtml(productImageAlt(product, images[currentImageIndex]))}" tabindex="0" role="button" aria-label="Enlarge product photo">`;
       productThumbnails.querySelectorAll('.thumb').forEach(t => t.classList.remove('active'));
       productThumbnails.querySelector(`.thumb[data-index="${currentImageIndex}"]`)?.classList.add('active');
       imageControl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
@@ -826,6 +826,10 @@ function mountSizeFilters(anchor, products, onChange, extraContent = []) {
   });
 }
 
+function productImageAlt(product, src) {
+  return product.image_alt?.[src] || product.name;
+}
+
 function catalogCardImages(product, index) {
   const images = Array.isArray(product.image_variants) ? product.image_variants.filter(Boolean) : [];
   if (!images.length) return [imageFor(product.image_url, index, product.name)];
@@ -852,7 +856,8 @@ function renderProducts(products) {
     }).join('');
     const [cover, ...otherImages] = catalogCardImages(product, index);
     const hoverImages = [cover, ...otherImages].join(',');
-    return `<article class="product reveal${product.in_stock === false ? ' sold-out' : ''}"><div class="product-image reveal"><img src="${escapeHtml(cover)}" data-hover-images="${escapeHtml(hoverImages)}" alt="${escapeHtml(product.name)}" loading="lazy">${tag}</div><div class="product-info"><div><h3><a class="product-link" href="${escapeHtml(productUrl(product))}" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</a></h3><p>${escapeHtml(details)}</p><div class="product-card-sizes">${sizeOptions}</div><button class="size-guide-btn" data-item="${escapeHtml(product.name)}">Size Guide</button>${product.in_stock === false ? `<button class="notify-available-btn" data-product-id="${product.id}">Notify when available</button>` : ''}</div><div class="buy"><span class="product-card-price">${priceMarkup(product.price, product.discounted_price)}</span>${action}</div></div></article>`;
+    const hoverAlt = JSON.stringify([cover, ...otherImages].map(src => productImageAlt(product, src)));
+    return `<article class="product reveal${product.in_stock === false ? ' sold-out' : ''}"><div class="product-image reveal"><img src="${escapeHtml(cover)}" data-hover-images="${escapeHtml(hoverImages)}" data-hover-alt="${escapeHtml(hoverAlt)}" alt="${escapeHtml(productImageAlt(product, cover))}" loading="lazy">${tag}</div><div class="product-info"><div><h3><a class="product-link" href="${escapeHtml(productUrl(product))}" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</a></h3><p>${escapeHtml(details)}</p><div class="product-card-sizes">${sizeOptions}</div><button class="size-guide-btn" data-item="${escapeHtml(product.name)}">Size Guide</button>${product.in_stock === false ? `<button class="notify-available-btn" data-product-id="${product.id}">Notify when available</button>` : ''}</div><div class="buy"><span class="product-card-price">${priceMarkup(product.price, product.discounted_price)}</span>${action}</div></div></article>`;
   }).join('');
   observeReveals();
   setupImageHoverSlides();
@@ -868,6 +873,7 @@ function setupImageHoverSlides() {
     variantsPromise.then(variants => {
       if (variants.length < 2) return;
       image.dataset.hoverSlidesReady = 'true';
+      const altTexts = JSON.parse(image.dataset.hoverAlt || '[]');
       let index = 0;
       let timer = null;
       const stop = () => {
@@ -875,6 +881,7 @@ function setupImageHoverSlides() {
         timer = null;
         index = 0;
         image.src = variants[0];
+        if (altTexts.length) image.alt = altTexts[0];
       };
       const start = () => {
         if (timer || document.hidden || !image.isConnected) return;
@@ -882,6 +889,7 @@ function setupImageHoverSlides() {
           if (!image.isConnected) { stop(); return; }
           index = (index + 1) % variants.length;
           image.src = variants[index];
+          if (altTexts.length) image.alt = altTexts[index];
         }, 1800);
       };
       const touch = window.matchMedia('(hover: none), (pointer: coarse)');
@@ -934,7 +942,7 @@ function renderNewLaunches(products) {
     <div class="new-launch-set">
       ${launches.map((product, index) => `
         <button class="new-launch-card" type="button" data-product-index="${index}" data-set-index="${setIndex}">
-          <span class="new-launch-image"><img src="${escapeHtml(catalogCardImages(product, index + 1)[0])}" alt="${escapeHtml(product.name)}" loading="lazy"></span>
+          <span class="new-launch-image"><img src="${escapeHtml(catalogCardImages(product, index + 1)[0])}" alt="${escapeHtml(productImageAlt(product, catalogCardImages(product, index + 1)[0]))}" loading="lazy"></span>
           <span class="new-launch-copy"><strong>${escapeHtml(product.name)}</strong><small class="new-launch-price">${priceMarkup(product.price, product.discounted_price)}</small></span>
         </button>
       `).join('')}

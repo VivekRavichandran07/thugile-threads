@@ -24,7 +24,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from db import get_connection, init_db, now_iso
-from image_assets import webp_image_url
+from image_assets import product_image_alt, webp_image_url
 from shipping import shipping_charge
 
 
@@ -619,12 +619,19 @@ def parse_product_prices(form):
     return selling_price, discounted_price
 
 
+app.add_template_global(product_image_alt)
+
+
 def product_image_variants(name, image_url):
     assets_dir = os.path.join(app.static_folder, "storefront", "assets", "Chudidar")
     gallery_stem = {
         "rani varnam": "RaniVarnam",
         "pista aura - scallop": "PistaAuraScallop",
         "rose wine": "RoseWine",
+        "mango mist": "MangoMist",
+        "pistachio bloom": "PistachioBloom",
+        "lotus charm": "LotusCharm",
+        "lavender haze": "LavenderHaze",
     }.get((name or "").strip().casefold())
     if gallery_stem:
         gallery = [
@@ -840,6 +847,7 @@ def store_catalog():
             "price": product["selling_price"], "discounted_price": product["discounted_price"] or product["selling_price"],
             "image_url": image_variants[0] if image_variants else webp_image_url(product["image_url"] or ""), "created_at": product["created_at"],
             "available_sizes": [], "sizes": [], "variants": [], "image_variants": image_variants,
+            "image_alt": {url: product_image_alt(url, product["name"]) for url in image_variants},
         })
         size = product["size"] or "M"
         if size not in item["sizes"]:

@@ -100,7 +100,7 @@
         {% if office_wear %}
           {% for product in office_products %}
           <article class="product">
-            <a class="product-image" href="{{ product.url }}"><img src="{{ product.image_url }}" alt="{{ product.name }}" loading="lazy"></a>
+            <a class="product-image" href="{{ product.url }}"><img src="{{ product.image_url }}" alt="{{ product_image_alt(product.image_url, product.name) }}" loading="lazy"></a>
             <div class="product-info">
               <div>
                 <h3><a class="product-link" href="{{ product.url }}">{{ product.name }}</a></h3>
@@ -436,7 +436,7 @@
             const variant = (product.variants || []).find(item => normalizeSize(item.size) === size);
             return `<button class="size-option${variant ? '' : ' unavailable'}" data-size="${size}" data-product-id="${variant?.id ?? ''}" data-price="${variant?.discounted_price ?? ''}" ${variant ? '' : 'disabled'}>${size}</button>`;
           }).join('');
-          return `<article class="product reveal${product.in_stock === false ? ' sold-out' : ''}"><div class="product-image reveal"><img src="${escapeHtml(images[0])}" data-hover-images="${escapeHtml(images.join(','))}" alt="${escapeHtml(product.name)}" loading="lazy">${product.in_stock ? '' : '<span class="sold-out-overlay">Sold out</span>'}</div><div class="product-info"><div><h3><a class="product-link" href="${escapeHtml(productUrl(product))}" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</a></h3><p>${details}</p><div class="product-card-sizes">${sizeOptions}</div><button class="size-guide-btn" data-item="${product.name}">Size Guide</button>${product.in_stock === false ? `<button class="notify-available-btn" data-product-id="${product.id}">Notify when available</button>` : ''}</div><div class="buy"><span class="product-card-price">${product.discounted_price < product.price ? `<del>${rupees(product.price)}</del>` : ''}<strong>${rupees(product.discounted_price || product.price)}</strong></span>${action}</div></div></article>`;
+          return `<article class="product reveal${product.in_stock === false ? ' sold-out' : ''}"><div class="product-image reveal"><img src="${escapeHtml(images[0])}" data-hover-images="${escapeHtml(images.join(','))}" data-hover-alt="${escapeHtml(JSON.stringify(images.map(src => productImageAlt(product, src))))}" alt="${escapeHtml(productImageAlt(product, images[0]))}" loading="lazy">${product.in_stock ? '' : '<span class="sold-out-overlay">Sold out</span>'}</div><div class="product-info"><div><h3><a class="product-link" href="${escapeHtml(productUrl(product))}" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</a></h3><p>${details}</p><div class="product-card-sizes">${sizeOptions}</div><button class="size-guide-btn" data-item="${product.name}">Size Guide</button>${product.in_stock === false ? `<button class="notify-available-btn" data-product-id="${product.id}">Notify when available</button>` : ''}</div><div class="buy"><span class="product-card-price">${product.discounted_price < product.price ? `<del>${rupees(product.price)}</del>` : ''}<strong>${rupees(product.discounted_price || product.price)}</strong></span>${action}</div></div></article>`;
         }).join('');
         observeReveals();
         if (window.setupImageHoverSlides) window.setupImageHoverSlides();

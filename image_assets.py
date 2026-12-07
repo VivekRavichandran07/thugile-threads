@@ -1,10 +1,24 @@
 """Resolve converted storefront assets without changing unrelated image URLs."""
+import json
 import os
+from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 
 ASSET_PREFIX = "/static/storefront/assets/Chudidar/"
 ASSET_DIR = os.path.join(os.path.dirname(__file__), "static", "storefront", "assets", "Chudidar")
+
+
+with Path(__file__).with_name("storefront-image-alt.json").open(encoding="utf-8") as metadata_file:
+    _IMAGE_ALT = json.load(metadata_file)
+
+
+def product_image_alt(url, fallback):
+    path = urlsplit(url or "").path
+    if not path.startswith(ASSET_PREFIX):
+        return fallback
+    filename = unquote(path[len(ASSET_PREFIX):])
+    return _IMAGE_ALT.get(filename, fallback)
 
 
 def webp_image_url(url):
