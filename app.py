@@ -877,6 +877,7 @@ def store_catalog():
         copy = product_copy(item["name"])
         item["details"] = copy.get("details", "")
         item["color_note"] = copy.get("color_note", "")
+        item["office_wear"] = is_office_wear(item)
     return [
         {**product, "size": ", ".join(product["available_sizes"]),
          "in_stock": bool(product["available_sizes"]),
@@ -894,16 +895,23 @@ def storefront_products():
     return response
 
 
+def is_office_wear(product):
+    return (
+        product["category"].strip().casefold() == "kota checks"
+        or product["name"].strip().casefold() in {"pistachio bloom", "lavender haze", "rose wine"}
+    )
+
+
 def catalog_for_collection(collection):
     products = store_catalog()
-    if (collection or "").strip().casefold() != "office wear":
-        return products
-    kota_checks = {"pistachio bloom", "lavender haze", "rose wine"}
-    return [
-        product for product in products
-        if product["category"].strip().casefold() == "kota checks"
-        or product["name"].strip().casefold() in kota_checks
-    ]
+    key = (collection or "").strip().casefold()
+    if key == "office wear":
+        return [product for product in products if is_office_wear(product)]
+    if key in {"festive wear", "ethnic wear"}:
+        return [product for product in products if not is_office_wear(product)]
+    if key == "pure cotton collections":
+        return [product for product in products if product["category"].strip().casefold() == "pure cotton"]
+    return products
 
 
 @app.route("/api/store/products/<slug>/reviews", methods=["GET", "POST"])
