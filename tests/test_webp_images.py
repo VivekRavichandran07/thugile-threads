@@ -79,7 +79,7 @@ def test_orchid_mist_gallery_and_new_cover_migrations():
     prefix = "/static/storefront/assets/Chudidar/"
     images = product_image_variants("Orchid Mist", prefix + "image-1.webp")
     assert images == [prefix + f"OrchidMist{i}.webp" for i in range(1, 6)]
-    for url in images + [prefix + "MeenakariEmbroideredSet.webp"]:
+    for url in images + [prefix + "Ponmayil1.webp"]:
         response = app.test_client().get(url)
         assert response.status_code == 200
         assert response.mimetype == "image/webp"
@@ -88,7 +88,7 @@ def test_orchid_mist_gallery_and_new_cover_migrations():
     conn.execute("CREATE TABLE user_wishlists (id INTEGER PRIMARY KEY, product_name TEXT, image_url TEXT)")
     conn.executemany("INSERT INTO products VALUES (?, ?, ?, ?)", [(1, "Orchid Mist", prefix + "image-1.webp", 3), (2, "PonMayil", prefix + "image-3.webp", 7)])
     migrate_image_urls(conn)
-    assert conn.execute("SELECT image_url, quantity FROM products ORDER BY id").fetchall() == [(images[0], 3), (prefix + "MeenakariEmbroideredSet.webp", 7)]
+    assert conn.execute("SELECT image_url, quantity FROM products ORDER BY id").fetchall() == [(images[0], 3), (prefix + "Ponmayil1.webp", 7)]
     changes = conn.total_changes
     migrate_image_urls(conn)
     assert conn.total_changes == changes

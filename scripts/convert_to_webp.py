@@ -77,7 +77,10 @@ def convert_image(source, destination, quality, lossless):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="A photo or a folder of photos")
-    parser.add_argument("output", type=Path, help="Folder for WebP copies")
+    parser.add_argument(
+        "output", nargs="?", type=Path,
+        help="Folder for WebP copies (default: beside the source images)",
+    )
     parser.add_argument("--quality", type=int, default=84, help="Quality from 0 to 100 (default: 84)")
     parser.add_argument("--lossless", action="store_true", help="Use lossless WebP encoding")
     args = parser.parse_args()
@@ -95,10 +98,13 @@ def main():
     if not sources:
         parser.error(f"No supported image files found in {args.source}")
 
-    destinations = [args.output / source.with_suffix(".webp").name for source in sources]
+    output_folder = args.output
+    if output_folder is None:
+        output_folder = args.source if args.source.is_dir() else args.source.parent
+    destinations = [output_folder / source.with_suffix(".webp").name for source in sources]
     if len({p.name.casefold() for p in destinations}) != len(destinations):
         parser.error("Some input files have the same name without their extension. Rename them first.")
-    args.output.mkdir(parents=True, exist_ok=True)
+    output_folder.mkdir(parents=True, exist_ok=True)
     converted = skipped = failed = 0
     for source, destination in zip(sources, destinations):
         try:
@@ -110,7 +116,7 @@ def main():
         except (OSError, ValueError) as error:
             print(f"Could not convert {source.name}: {error}")
             failed += 1
-    print(f"Converted {converted}, skipped {skipped}, failed {failed}. Output: {args.output.resolve()}")
+    print(f"Converted {converted}, skipped {skipped}, failed {failed}. Output: {output_folder.resolve()}")
     return bool(failed)
 
 

@@ -278,26 +278,9 @@ def init_db():
         "WHERE discounted_price IS NULL OR discounted_price <= 0"
     )
 
-    # Correct the catalog typo in every database on the next application start.
-    conn.execute(
-        "UPDATE products SET name = 'Kungumam', "
-        "image_url = '/static/storefront/assets/Chudidar/Kungumam1.webp' "
-        "WHERE lower(name) = 'regal bloom'"
-    )
     conn.execute(
         "UPDATE products SET cost_price = 1233, selling_price = 1850, discounted_price = 1499 "
         "WHERE lower(name) = 'kungumam'"
-    )
-    conn.execute("UPDATE sales SET product_name = 'Kungumam' WHERE lower(product_name) = 'regal bloom'")
-    conn.execute("UPDATE orders SET items = replace(items, 'Regal Bloom', 'Kungumam') WHERE items LIKE '%Regal Bloom%'")
-    conn.execute(
-        "DELETE FROM user_wishlists WHERE lower(product_name) = 'regal bloom' "
-        "AND user_id IN (SELECT user_id FROM user_wishlists WHERE lower(product_name) = 'kungumam')"
-    )
-    conn.execute(
-        "UPDATE user_wishlists SET product_name = 'Kungumam', price = 1499, "
-        "image_url = '/static/storefront/assets/Chudidar/Kungumam1.webp' "
-        "WHERE lower(product_name) = 'regal bloom'"
     )
     conn.execute(
         "UPDATE user_wishlists SET price = 1499, "
