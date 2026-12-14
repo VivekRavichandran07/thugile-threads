@@ -625,6 +625,7 @@ app.add_template_global(product_image_alt)
 def product_image_variants(name, image_url):
     assets_dir = os.path.join(app.static_folder, "storefront", "assets", "Chudidar")
     gallery_stem = {
+        "purple elixir": "PurpleElixir",
         "ponmayil": "Ponmayil",
         "regal bloom": "RegalBloom",
         "rani varnam": "RaniVarnam",
