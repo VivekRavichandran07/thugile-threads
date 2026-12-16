@@ -560,6 +560,9 @@ main img:hover{transform:scale(1.04)}
 .contact-intro h1 em{color:#9a4d35}
 .contact-lede{max-width:410px;margin:28px 0 40px;color:#65594e;font-size:18px;line-height:1.65}
 .contact-details{display:grid;gap:14px}
+.contact-details .eyebrow{margin:0 0 8px}
+.contact-details h2{margin:0;font-size:clamp(1.5rem,3vw,2rem);line-height:1.2}
+.contact-details .contact-detail span:last-child{min-width:0;overflow-wrap:anywhere}
 .contact-detail{display:flex;align-items:center;gap:15px;padding:17px 0;border-top:1px solid rgba(26,21,18,.14);color:var(--ink);text-decoration:none}
 .contact-detail:last-child{border-bottom:1px solid rgba(26,21,18,.14)}
 .contact-detail-icon{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border:1px solid rgba(26,21,18,.16);border-radius:50%;font-size:18px;transition:background .2s ease,color .2s ease,transform .2s ease}
