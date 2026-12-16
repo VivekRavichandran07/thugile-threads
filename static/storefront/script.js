@@ -1148,14 +1148,84 @@ if (newsletterForm) {
 }
 
 const contactForm = document.getElementById('contact-form');
+const contactLogin = document.getElementById('contact-login');
+contactLogin?.addEventListener('click', openAuthModal);
 if (contactForm) {
+  const topics = JSON.parse(document.getElementById('contact-subtopics').textContent);
+  const options = document.getElementById('contact-options');
+  const choice = document.getElementById('contact-choice');
+  const compose = document.getElementById('contact-compose');
+  const message = document.getElementById('contact-message');
+  const status = document.getElementById('contact-form-status');
+  const submitButton = contactForm.querySelector('button[type="submit"]');
+  let orderRequest;
+
+  function showMessage(visible) {
+    compose.hidden = message.disabled = !visible;
+    submitButton.disabled = !visible || !message.value.trim();
+  }
+  message.addEventListener('input', () => showMessage(true));
+  choice.addEventListener('change', () => showMessage(Boolean(choice.value)));
+
+  async function selectTopic() {
+    orderRequest?.abort();
+    const topic = contactForm.elements.topic.value;
+    status.textContent = '';
+    status.classList.remove('is-error');
+    options.hidden = choice.disabled = true;
+    choice.replaceChildren(new Option('Select…', ''));
+    showMessage(false);
+    const isOrder = topic === 'Order or delivery';
+    if (!isOrder && !topics[topic].length) {
+      showMessage(true);
+      return;
+    }
+    choice.name = isOrder ? 'order_number' : 'detail';
+    document.getElementById('contact-choice-label').textContent =
+      isOrder ? 'Choose your order' : 'What do you need help with?';
+    if (isOrder) {
+      const controller = new AbortController();
+      orderRequest = controller;
+      status.textContent = 'Loading your orders…';
+      try {
+        const response = await fetch('/api/orders', { signal: controller.signal });
+        if (!response.ok) throw new Error();
+        const { orders } = await response.json();
+        if (controller.signal.aborted) return;
+        if (!orders.length) {
+          status.textContent = 'No orders found. Choose “Something else” if you need help finding an order.';
+          return;
+        }
+        for (const order of orders) {
+          const date = new Date(order.created_at).toLocaleDateString('en-IN');
+          choice.add(new Option(`${order.order_number} · ${date} · ₹${order.total_amount}`, order.order_number));
+        }
+        status.textContent = '';
+      } catch {
+        if (controller.signal.aborted) return;
+        status.textContent = 'Unable to load orders. ';
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = 'Try again';
+        retry.onclick = selectTopic;
+        status.append(retry);
+        return;
+      }
+    } else {
+      for (const detail of topics[topic]) choice.add(new Option(detail, detail));
+    }
+    options.hidden = choice.disabled = false;
+  }
+  contactForm.querySelectorAll('[name="topic"]').forEach(input => input.addEventListener('change', selectTopic));
+  if (contactForm.elements.topic.value) selectTopic();
+
   contactForm.addEventListener('submit', async event => {
     event.preventDefault();
-    const status = document.getElementById('contact-form-status');
-    const submitButton = contactForm.querySelector('button[type="submit"]');
+    if (compose.hidden || submitButton.disabled) return;
     const formData = new FormData(contactForm);
     const payload = Object.fromEntries(formData.entries());
-    submitButton.disabled = true;
+    const controls = Array.from(contactForm.elements).filter(control => !control.disabled);
+    controls.forEach(control => control.disabled = true);
     status.textContent = 'Sending your note…';
     status.classList.remove('is-error');
 
@@ -1166,6 +1236,10 @@ if (contactForm) {
         body: JSON.stringify(payload)
       });
       const data = await response.json();
+      if (response.status === 401) {
+        location.reload();
+        return;
+      }
       if (!response.ok) {
         status.textContent = data.error || 'We couldn’t send your note. Please try again.';
         status.classList.add('is-error');
@@ -1173,11 +1247,15 @@ if (contactForm) {
       }
       status.textContent = data.message || 'Thank you — your message is on its way.';
       contactForm.reset();
+      options.hidden = true;
+      compose.hidden = true;
     } catch {
       status.textContent = 'Network error — please try again or email us directly.';
       status.classList.add('is-error');
     } finally {
-      submitButton.disabled = false;
+      controls.forEach(control => control.disabled = false);
+      choice.disabled = options.hidden;
+      showMessage(!compose.hidden);
     }
   });
 }
@@ -1448,6 +1526,7 @@ function showAuthStep(step) {
 
 
 async function updateAuthUI() {
+  if (contactLogin && currentUser) location.reload();
   if (!authBtn) return;
   if (currentUser) {
     authBtn.textContent = currentUser.name.charAt(0).toUpperCase();
@@ -1845,6 +1924,7 @@ if (forgotPasswordForm) {
 
 async function logout() {
   await fetch('/api/auth/logout', { method: 'POST' });
+  if (contactForm) location.reload();
   currentUser = null;
   document.dispatchEvent(new Event('account-updated'));
   bag = [];

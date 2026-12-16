@@ -772,10 +772,18 @@ def sitemap_xml():
     )
 
 
+CONTACT_TOPICS = {
+    "Order or delivery": (),
+    "Product and sizing": ("Product details", "Size and fit", "Availability"),
+    "Returns and exchanges": ("Return", "Exchange", "Refund status"),
+    "Something else": (),
+}
+
+
 @app.route("/shop/contact")
 @app.route("/shop/contact/")
 def contact_page():
-    return render_template("contact.html")
+    return render_template("contact.html", topics=CONTACT_TOPICS if session.get("user_id") else None)
 
 
 @app.route("/api/store/restock", methods=["POST"])
@@ -1294,6 +1302,8 @@ def auth_google():
                 conn.commit()
                 user = conn.execute("SELECT * FROM users WHERE google_id = ?", (google_id,)).fetchone()
         establish_user_session(user)
+        if name:
+            session["google_name"] = name
     finally:
         conn.close()
     return jsonify({"user": {"id": user["id"], "name": user["name"], "email": user["email"]}})
@@ -1585,39 +1595,43 @@ def subscribe_newsletter():
 
 @app.route("/api/contact", methods=["POST"])
 def send_contact_message():
+    if not session.get("user_id"):
+        return jsonify({"error": "Please sign in to connect."}), 401
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Please submit the contact form again."}), 400
 
-    name_value = data.get("name", "")
-    email_value = data.get("email", "")
-    topic_value = data.get("topic", "General enquiry")
-    message_value = data.get("message", "")
-    website_value = data.get("website", "")
-    if not all(
-        isinstance(value, str)
-        for value in (name_value, email_value, topic_value, message_value, website_value)
-    ):
-        return jsonify({"error": "Please check your details and try again."}), 400
-    if website_value.strip():
-        return jsonify({"ok": True})
-
-    name = name_value.strip()
-    email = email_value.strip()
-    topic = topic_value.strip() or "General enquiry"
-    message = message_value.strip()
-    if (
-        not name
-        or len(name) > 120
-        or not email
-        or len(email) > 254
-        or not re.fullmatch(r"[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+", email)
-        or len(topic) > 120
-        or not message
-        or len(message) > 5000
-        or any(ord(char) < 32 and char not in "\t\n\r" for char in name + topic + message)
-    ):
-        return jsonify({"error": "Please check your details and try again."}), 400
+    topic = data.get("topic")
+    if not isinstance(topic, str) or topic not in CONTACT_TOPICS:
+        return jsonify({"error": "Please choose a help topic."}), 400
+    name = session.get("user_name") or "Customer"
+    email = session.get("user_email") or ""
+    if not re.fullmatch(r"[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+", email):
+        return jsonify({"error": "Please add an email address to your account first."}), 400
+    message = data.get("message")
+    if not isinstance(message, str) or not message.strip() or len(message) > 5000:
+        return jsonify({"error": "Enter a message of up to 5,000 characters."}), 400
+    message = message.strip()
+    if topic == "Order or delivery":
+        number = data.get("order_number")
+        if not isinstance(number, str) or not number:
+            return jsonify({"error": "Choose an order."}), 400
+        conn = get_connection()
+        try:
+            order = conn.execute(
+                "SELECT 1 FROM orders WHERE user_id = ? AND order_number = ?",
+                (session["user_id"], number),
+            ).fetchone()
+        finally:
+            conn.close()
+        if not order:
+            return jsonify({"error": "Choose an order from your account."}), 400
+        message = f"Order: {number}\n\n{message}"
+    elif CONTACT_TOPICS[topic]:
+        detail = data.get("detail")
+        if detail not in CONTACT_TOPICS[topic]:
+            return jsonify({"error": "Choose a subtopic."}), 400
+        message = f"{detail}\n\n{message}"
 
     recipient = os.environ.get("CONTACT_EMAIL", "thugile.official@gmail.com").strip()
     if not recipient:

@@ -578,16 +578,21 @@ main img:hover{transform:scale(1.04)}
 .contact-card-heading h2{font-size:clamp(2rem,3.4vw,2.8rem);letter-spacing:-.04em}
 .contact-card-heading>p:last-child{margin:14px 0 30px;color:#75695d;font-size:14px}
 .contact-form{display:grid;gap:20px}
-.contact-form-row{display:grid;gap:8px}
-.contact-form-row label{font:500 11px var(--serif);letter-spacing:.04em;text-transform:uppercase;color:#51463d}
-.contact-form-row input,.contact-form-row select,.contact-form-row textarea{width:100%;min-height:48px;padding:12px 14px;border:1px solid #ded7ce;border-radius:0;background:#fff;color:var(--ink);font:400 15px var(--sans);outline:none;transition:border-color .2s ease,box-shadow .2s ease; border-radius:8px}
-.contact-form-row textarea{min-height:142px;resize:vertical}
-.contact-form-row input:focus,.contact-form-row select:focus,.contact-form-row textarea:focus{border-color:#9a4d35;box-shadow:0 0 0 3px rgba(154,77,53,.1)}
-.contact-form-trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+.contact-topics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px}
+.contact-topics label{position:relative;display:grid;cursor:pointer}
+.contact-topics input{position:absolute;opacity:0}
+.contact-topics span{display:grid;place-items:center;min-height:54px;padding:10px;border:1px solid #ded7ce;border-radius:10px;text-align:center;font:500 14px var(--sans)}
+.contact-topics label:hover span{background:#edf1e9;border-color:var(--olive)}
+.contact-topics input:checked+span{background:var(--sage);border-color:var(--forest);box-shadow:inset 0 0 0 1px var(--forest)}
+.contact-topics input:focus-visible+span{outline:2px solid var(--forest);outline-offset:3px}
+.contact-card{min-width:0;overflow-wrap:anywhere}
+.contact-card-heading h2:last-child{margin-bottom:24px}
+.contact-form select,.contact-form textarea{display:block;width:100%;margin-top:8px;padding:12px;border:1px solid #ded7ce;border-radius:10px;background:white;color:var(--ink);font:16px var(--sans)}
+.contact-form textarea{resize:vertical}
+#contact-compose p{margin:10px 0 18px;color:#625348;font-size:14px}
 .contact-submit{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:54px;padding:0 20px;border:1px solid var(--ink);border-radius:10px;background:var(--ink);color:#fff;font:500 11px var(--serif);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:background .2s ease,color .2s ease}
-.contact-submit:hover:not(:disabled){background:transparent;color:var(--ink)}
-.contact-submit:focus-visible{outline:3px solid #9a4d35;outline-offset:3px}
-.contact-submit:disabled{opacity:.65;cursor:wait}
+.contact-submit:hover:not(:disabled){background:var(--sage);color:var(--forest)}
+.contact-submit:disabled{opacity:.65;cursor:not-allowed}
 .contact-submit span{font-size:18px}
 .contact-form-status{min-height:20px;margin:0;color:#287447;font-size:14px}
 .contact-form-status.is-error{color:#a52d23}
@@ -1325,27 +1330,44 @@ em,i,cite,.first-order-offer h2 em{font-style:normal}
   filter: none;
 }
 
-.catalog-size-filter {
-  background: var(--shop-ivory);
-  color: var(--shop-ink);
-  border-color: #bba58b;
+/* Sage & Porcelain */
+.contact-card, .catalog-size-filter {
+  --porcelain: #fafaf6;
+  --sage: #dce3d6;
+  --olive: #77836b;
+  --forest: #304438;
+  --ink: var(--forest);
+  --line: #c8d1c1;
+  background: var(--porcelain);
+  color: var(--forest);
+  border-color: var(--line);
+  box-shadow: 0 12px 32px rgba(48,68,56,.07);
 }
-.catalog-size-filter legend,
-.catalog-filter-reset {
-  color: var(--shop-indigo);
+.contact-card::after { display: none; }
+.contact-card .eyebrow, .contact-card-heading > p:last-child,
+#contact-compose p, .catalog-size-option small { color: #52634e; }
+.contact-topics span {
+  background: white;
+  border-color: var(--line);
+  transition: background-color .18s, border-color .18s;
 }
-.catalog-size-option input {
-  background: var(--shop-ivory);
-  border-color: var(--shop-slate);
+.contact-form select, .contact-form textarea, .catalog-price-inputs input {
+  background: white;
+  border-color: var(--olive);
+  color: var(--forest);
 }
-.catalog-size-option input:checked { border-color: var(--shop-olive); }
-.catalog-size-option small { color: var(--shop-slate); }
-.catalog-price-slider { accent-color: var(--shop-olive); }
-.catalog-price-inputs input {
-  background: #fffaf2;
-  border-color: #927a60;
-  color: var(--shop-ink);
+.contact-submit { background: var(--forest); color: var(--porcelain); }
+.catalog-size-filter fieldset { padding: 0 3px; }
+.catalog-size-option {
+  padding: 8px 6px;
+  border-radius: 7px;
+  transition: background-color .18s;
 }
+.catalog-size-option:hover { background: #edf1e9; }
+.catalog-size-option:has(input:checked) { background: var(--sage); }
+.catalog-size-option input { background: var(--porcelain); border-color: var(--olive); }
+.catalog-size-option input:checked { border-color: var(--forest); }
+.catalog-price-slider { accent-color: var(--forest); }
 
 .cart-quantity {
   background: var(--shop-malai);
@@ -1416,9 +1438,12 @@ em,i,cite,.first-order-offer h2 em{font-style:normal}
 
 :is(.size-option, .product-info .size-guide-btn, .buy button[data-item], .add-to-bag-btn,
     .checkout-btn, .checkout-page .place-order-btn, .collection-card,
-    .catalog-size-option input, .catalog-price-inputs input, .catalog-price-slider,
-    .catalog-filter-reset, .cart-quantity button, .product-popup-quantity button):focus-visible {
+    .cart-quantity button, .product-popup-quantity button):focus-visible {
   outline: 2px solid var(--shop-indigo);
   outline-offset: 3px;
+}
+:is(.contact-card, .catalog-size-filter) :focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
 }
 @media(max-width:640px){.testimonials{padding:44px 4vw 64px}.testimonial-carousel{grid-template-columns:34px minmax(0,1fr) 34px;gap:8px}.testimonial-carousel-button{width:34px;height:34px}.testimonial-carousel-button svg{width:18px;height:18px}.testimonial-grid{gap:12px;padding-bottom:16px}.testimonial{flex-basis:100%;min-height:230px;padding:20px 16px}}
