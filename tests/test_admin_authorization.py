@@ -1,8 +1,64 @@
 import sqlite3
+import re
+import time
 
 import db
 import pytest
-from app import app, synchronize_admin_accounts
+from app import app, synchronize_admin_accounts, PRIMARY_ADMIN, ADMIN_RECOVERY, get_google_client_id
+
+
+@pytest.fixture
+def primary_client(admin_auth_client):
+    client, _, admin_id = admin_auth_client
+    conn = db.get_connection()
+    conn.execute("UPDATE users SET email = ?, google_id = 'google-owner' WHERE id = ?", (PRIMARY_ADMIN, admin_id))
+    conn.commit()
+    conn.close()
+    return client
+
+
+def test_admin_password_setup_then_offline_login(primary_client, monkeypatch):
+    client = primary_client
+    password = "test-only long password"
+    form = dict(action="setup", password=password, confirm=password)
+    assert client.post("/admin/login", data=form).status_code == 403
+    page = client.get("/admin/login").get_data(as_text=True)
+    assert ADMIN_RECOVERY not in page and PRIMARY_ADMIN not in page and "accounts.google.com" not in page
+    assert 'name="csrf_token"' in page
+
+    class GoogleResponse:
+        status_code = 200
+
+        def json(self):
+            return dict(sub="google-owner", email=PRIMARY_ADMIN, email_verified="true",
+                        iat=int(time.time()), aud=get_google_client_id())
+
+    monkeypatch.setattr("requests.get", lambda *args, **kwargs: GoogleResponse())
+    assert client.post("/api/auth/google", json={"credential": "test"}).status_code == 200
+    assert b"Set your admin password" in client.get("/admin/login").data
+    assert client.post("/admin/login", data=form).status_code == 302
+    assert client.post("/admin/login", data=form).status_code == 403
+    client.post("/api/auth/logout")
+    monkeypatch.setattr("requests.get", lambda *a, **kw: pytest.fail("External request"))
+    assert client.post("/admin/login", data=dict(email=PRIMARY_ADMIN, password="wrong")).status_code == 401
+    assert client.post("/admin/login", data=dict(email=ADMIN_RECOVERY, password=password)).status_code == 401
+    assert client.post("/admin/login", data=dict(email=PRIMARY_ADMIN, password=password)).status_code == 302
+    assert client.get("/admin/products").status_code == 200
+
+
+def test_recovery_only_resets_primary_admin(primary_client, monkeypatch):
+    messages = []
+    monkeypatch.setattr("app.send_storefront_email", messages.append)
+    client = primary_client
+    for email in ("customer@example.com", ADMIN_RECOVERY, PRIMARY_ADMIN):
+        client.post("/admin/login", data=dict(action="recover", email=email, recipient="wrong@example.com"))
+    assert len(messages) == 1 and messages[0]["To"] == ADMIN_RECOVERY
+    token = re.search(r"token=([\w-]+)", messages[0].get_content()).group(1)
+    payload = dict(token=token, password="another long test password")
+    assert client.post("/api/auth/reset-password", json=payload).status_code == 200
+    assert client.post("/api/auth/reset-password", json=payload).status_code == 400
+    assert client.post("/admin/login", data=dict(email=PRIMARY_ADMIN, password=payload["password"])).status_code == 302
+    assert client.get("/admin/products").status_code == 200
 
 
 @pytest.fixture

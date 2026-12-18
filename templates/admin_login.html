@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Admin access | Thugile &amp; Threads</title>
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; background:#edf1e9; color:#304438; font:16px/1.5 system-ui,sans-serif }
+    main { width:min(92%,440px); margin:7vh auto; background:#fafaf6; border:1px solid #c8d1c1;
+           border-radius:18px; padding:clamp(22px,5vw,40px) }
+    small { text-transform:uppercase; letter-spacing:.14em }
+    h1 { font:32px Georgia,serif; margin:14px 0 22px }
+    input,button { width:100%; font:inherit; padding:12px; border:1px solid #77836b; border-radius:8px }
+    input { margin:5px 0 16px }
+    button { background:#304438; color:white; cursor:pointer }
+    a { color:inherit }
+    summary { cursor:pointer; margin:22px 0 12px }
+    p,details { font-size:14px }
+    [role=alert] { color:#962d24 }
+  </style>
+</head>
+<body>
+<main>
+  <small>Thugile &amp; Threads</small>
+  <h1>{{ 'Set your admin password' if setup else 'Admin sign in' }}</h1>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if notice %}<p role="status">{{ notice }}</p>{% endif %}
+  {% if setup %}
+  <p>Save this password in your password manager. You can sign in here even when Google is unavailable.</p>
+  <form method="post">
+    <label>New password (15 or more characters)
+      <input type="password" name="password" autocomplete="new-password" minlength="15" required>
+    </label>
+    <label>Confirm password
+      <input type="password" name="confirm" autocomplete="new-password" minlength="15" required>
+    </label>
+    <button name="action" value="setup">Save password and open dashboard</button>
+  </form>
+  {% else %}
+  <form method="post">
+    <label>Admin email<input type="email" name="email" autocomplete="username" required></label>
+    <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+    <button name="action" value="login">Sign in with password</button>
+  </form>
+  <details>
+    <summary>Set up or recover your password</summary>
+    <p>For first-time setup, <a href="/shop/contact">sign in with Google on the storefront</a> and return here within 10 minutes.</p>
+    <p>Or enter your primary admin email to send a reset link to the saved recovery inbox.</p>
+    <form method="post">
+      <label>Admin email<input name="email" type="email" autocomplete="username" required></label>
+      <button name="action" value="recover">Send recovery link</button>
+    </form>
+  </details>
+  {% endif %}
+</main>
+</body>
+</html>

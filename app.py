@@ -128,6 +128,8 @@ synchronize_admin_accounts()
 
 @app.before_request
 def require_admin_access():
+    if request.endpoint == "admin_login":
+        return None
     if not (
         request.path == "/admin"
         or request.path.startswith("/admin/")
@@ -1180,6 +1182,62 @@ def reset_password_page():
     return send_from_directory(os.path.join(app.static_folder, "storefront"), "reset-password.html")
 
 
+# Recovery is scoped to this existing admin, never to a customer or another admin.
+PRIMARY_ADMIN = "rvivek0705@gmail.com"
+ADMIN_RECOVERY = "narmathaarthi@gmail.com"
+
+
+@app.route("/admin/login", methods=["GET", "POST"])
+def admin_login():
+    action = request.form.get("action", "login")
+    if request.method == "POST":
+        limited = enforce_rate_limit("forgot_password" if action == "recover" else "auth_login")
+        if limited is not None:
+            return limited
+    email = request.form.get("email", "").strip().lower()
+    if action == "recover" and request.method == "POST":
+        if email == PRIMARY_ADMIN:
+            send_password_reset(PRIMARY_ADMIN, admin_recovery=True)
+        return render_template("admin_login.html", notice=(
+            "If the admin address matches, check the recovery inbox for a link valid for 30 minutes."
+        ))
+
+    conn = get_connection()
+    try:
+        admin = conn.execute(
+            "SELECT * FROM users WHERE email = ? AND is_admin = 1", (PRIMARY_ADMIN,)
+        ).fetchone()
+        can_setup = bool(
+            admin and not admin["password_hash"] and admin["google_id"]
+            and session.get("user_id") == admin["id"]
+            and session.get("admin_google_verified_until", 0) > time.time()
+        )
+        if request.method == "GET":
+            return render_template("admin_login.html", setup=can_setup)
+        password = request.form.get("password", "")
+        if action == "setup":
+            if not can_setup:
+                abort(403)
+            if len(password) < 15 or password != request.form.get("confirm"):
+                return render_template("admin_login.html", setup=True,
+                                       error="Use at least 15 characters and match both passwords."), 400
+            changed = conn.execute(
+                "UPDATE users SET password_hash = ? WHERE id = ? AND is_admin = 1 AND password_hash = ''",
+                (generate_password_hash(password), admin["id"]),
+            )
+            if changed.rowcount != 1:
+                abort(409)
+            conn.execute("UPDATE password_resets SET used = 1 WHERE user_id = ?", (admin["id"],))
+            conn.commit()
+        elif not (admin and email == PRIMARY_ADMIN and admin["password_hash"]
+                  and check_password_hash(admin["password_hash"], password)):
+            return render_template("admin_login.html", error="Check your admin email and password."), 401
+        establish_user_session(admin)
+        return redirect(url_for("dashboard"))
+    finally:
+        conn.close()
+
+
 # ---------------------------------------------------------------
 # AUTHENTICATION
 # ---------------------------------------------------------------
@@ -1302,6 +1360,11 @@ def auth_google():
                 conn.commit()
                 user = conn.execute("SELECT * FROM users WHERE google_id = ?", (google_id,)).fetchone()
         establish_user_session(user)
+        if (email == PRIMARY_ADMIN and user["is_admin"] and user["email"] == email
+                and str(token_data.get("email_verified")).lower() == "true"):
+            session["admin_google_verified_until"] = min(
+                time.time() + 600, int(token_data.get("iat") or 0) + 600
+            )
         if name:
             session["google_name"] = name
     finally:
@@ -1701,15 +1764,21 @@ def forgot_password():
     if not re.fullmatch(r"[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+", email):
         return jsonify({"error": "Enter a valid email address."}), 400
 
-    generic_response = {
+    send_password_reset(email)
+    return jsonify({
         "ok": True,
         "message": "If an account exists for that email, a password reset link will be sent.",
-    }
+    })
+
+
+def send_password_reset(email, *, admin_recovery=False):
     conn = get_connection()
     try:
         user = conn.execute(
-            "SELECT id, email FROM users WHERE email = ?", (email,)
+            "SELECT id, email, is_admin FROM users WHERE email = ?", (email,)
         ).fetchone()
+        if admin_recovery and not (user and user["is_admin"] and email == PRIMARY_ADMIN):
+            return
         if user:
             token = secrets.token_urlsafe(32)
             token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
@@ -1733,7 +1802,7 @@ def forgot_password():
                 f"?token={quote(token, safe='')}"
             )
             message = EmailMessage()
-            message["To"] = user["email"]
+            message["To"] = ADMIN_RECOVERY if admin_recovery else user["email"]
             message["Subject"] = "Reset your Thugile & Threads password"
             message.set_content(
                 "We received a request to reset the password for your Thugile & Threads account.\n\n"
@@ -1758,7 +1827,6 @@ def forgot_password():
                 conn.commit()
     finally:
         conn.close()
-    return jsonify(generic_response)
 
 
 @app.route("/api/auth/reset-password", methods=["POST"])
