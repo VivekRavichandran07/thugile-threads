@@ -316,6 +316,12 @@ document.addEventListener('click', event => {
   changeCartQuantity(Number(button.dataset.idx), Number(button.dataset.cartQuantity));
 });
 
+function packRate(qty) {
+  return qty === 3 ? 10 : qty === 4 || qty === 5 ? 15 : qty >= 6 && qty <= 10 ? 20 : 0;
+}
+function packTotal(amount, qty) {
+  return Math.round(Math.round(amount * 100) * (100 - packRate(qty)) / 100) / 100;
+}
 function renderCartItems() {
   if (!cartItems) return;
   if (!checkoutBtn) return;
@@ -329,8 +335,12 @@ function renderCartItems() {
   }
   checkoutBtn.disabled = false;
   const total = bag.reduce((sum, item) => sum + (item.price * item.qty), 0);
-  if (cartTotal) cartTotal.textContent = rupees(total);
-  cartItems.innerHTML = savedNotice + bag.map((item, idx) => `
+  const qty = bag.reduce((sum, item) => sum + item.qty, 0);
+  const payable = packTotal(total, qty);
+  if (cartTotal) cartTotal.textContent = rupees(payable);
+  const savings = packRate(qty) ? `${packRate(qty)}% off · You save ${rupees(total-payable)}` :
+    qty > 10 ? 'Pack savings apply only to bags of 3–10 dresses.' : 'Choose 3 dresses for 10% off.';
+  cartItems.innerHTML = savedNotice + `<p class="pack-saving">${savings}${qty === 10 ? ' Adding another dress ends this discount.' : ''}</p>` + bag.map((item, idx) => `
     <div class="cart-item">
       <img src="${escapeHtml(imageFor(item.image_url, idx, item.name))}" alt="${escapeHtml(item.name)}" class="cart-item-image">
       <div class="cart-item-info">
@@ -620,6 +630,151 @@ async function loadProductReviews(product) {
   }
 }
 
+let pendingDressSelection = null;
+function addDressSelection(items) {
+  if (!currentUser) {
+    pendingDressSelection = items;
+    openAuthModal();
+    return;
+  }
+  const combined = mergeCartItems([...bag,...items]);
+  const unavailable = items.find(i => combined.find(c => Number(c.product_id) === i.product_id)?.qty > i.stock);
+  if (unavailable || !items[0]?.qty) {
+    document.querySelector('.pack-preview').textContent = unavailable
+      ? `Check your bag or choose another size for ${unavailable.name}. Only ${unavailable.stock} available in ${unavailable.size}.`
+      : 'Choose a size and quantity.';
+    return;
+  }
+  bag = combined;
+  saveCart();
+  toast.textContent = 'Added to your bag';
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+  closeProductPopup();
+}
+
+function setupDressPacks(product, refreshing) {
+  if (!document.getElementById('dress-benefits')) {
+    productPrice.insertAdjacentHTML('afterend', `<ul id="dress-benefits">
+      <li>Kurti, pants &amp; dupatta</li><li>Lining included</li>
+      <li>Elastic waistband</li><li>Right-side pocket</li></ul>`);
+    productAddToBag.insertAdjacentHTML('afterend', `<div class="buy-assurances">
+      <span><svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="3" width="19" height="14" rx="1"/><path d="M21 9h5l4 5v3h-9zM6 6v8m5-8v8m5-8v8"/><circle cx="8" cy="19" r="3" fill="#fafaf6"/><circle cx="25" cy="19" r="3" fill="#fafaf6"/></svg>Fast shipping</span>
+      <span><svg viewBox="0 0 42 26" aria-hidden="true"><path fill="#f58220" d="M4 4h15l-5 8H0z"/><path fill="#159447" d="M4 14h15l-5 8H0z"/><text x="17" y="18" fill="#304438" font-size="11" font-weight="bold">UPI</text></svg>BHIM UPI</span>
+      <span><svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="3" width="28" height="18" rx="3"/><path d="M2 9h28M7 16h7"/></svg>Credit/debit cards</span></div>`);
+  }
+  const old = document.getElementById('dress-packs');
+  const signature = JSON.stringify([product.variants,searchProducts.map(p => [p.id,p.variants])]);
+  if (refreshing && old?.catalogSignature === signature) {
+    old.updateSelection(false);
+    return old.addSelection;
+  }
+  const previous = refreshing && old ? [...old.querySelectorAll('select')].map(s => s.value) : [];
+  const selectedPack = refreshing && old ? Number(old.dataset.count) : 1;
+  const pin = refreshing && old ? old.querySelector('input').value : '';
+  old?.remove();
+  const related = searchProducts.filter(p => p.in_stock && p.name !== product.name && p.variants?.length)
+    .sort((a,b) => Number(b.category === product.category) - Number(a.category === product.category)
+      || Number(b.office_wear === product.office_wear) - Number(a.office_wear === product.office_wear)
+      || Math.abs(a.discounted_price-product.discounted_price) - Math.abs(b.discounted_price-product.discounted_price));
+  const panel = document.createElement('section');
+  panel.id = 'dress-packs';
+  panel.innerHTML = `<h3>Build your set</h3>
+    <div class="pack-tabs" role="group" aria-label="Number of dresses">
+      <button type="button" data-count="1">1 dress<small>Single</small></button>
+      <button type="button" data-count="2">2 dresses<small>Mix &amp; match</small></button>
+      <button type="button" data-count="3">3 dresses<small>10% off</small><em>Most Popular</em></button>
+    </div>
+    <div class="pack-extras"></div>
+    <p class="pack-preview" aria-live="polite"></p>
+    <p>Bag savings · 3 items 10% · 4–5 items 15% · 6–10 items 20%. Shipping excluded.</p>
+    <form class="pin-check"><label for="delivery-pin">India Post · Standard delivery</label>
+      <div><input id="delivery-pin" inputmode="numeric" autocomplete="postal-code" placeholder="6-digit PIN" pattern="[1-9][0-9]{5}" maxlength="6" required>
+      <button>Check delivery</button></div><output aria-live="polite"></output></form>`;
+  productAddToBag.closest('.product-popup-actions').before(panel);
+  const buttons = [...panel.querySelectorAll('[data-count]')];
+  const extras = panel.querySelector('.pack-extras');
+  const output = panel.querySelector('output');
+  const preview = panel.querySelector('.pack-preview');
+  const variants = new Map();
+  const entry = (p,v) => ({product_id:v.id, name:p.name, size:v.size, image_url:p.image_url,
+    price:Number(v.discounted_price || v.price), qty:1, stock:v.stock});
+  for (const p of related) for (const v of p.variants) variants.set(String(v.id), entry(p,v));
+  const selected = () => {
+    const id = productSizes.querySelector('.selected')?.dataset.productId;
+    const main = product.variants.find(v => String(v.id) === id);
+    if (!main) return [];
+    const qty = Number(panel.dataset.count) === 1 ? Number(productQuantity?.value ?? 1) : 1;
+    return [{...entry(product,main),qty}, ...[...extras.querySelectorAll('select')].map(s => variants.get(s.value))];
+  };
+  let revision = 0;
+  function update(clearEstimate = true) {
+    if (clearEstimate) {
+      revision++;
+      output.textContent = '';
+    }
+    const items = selected();
+    const qty = items.reduce((sum,i) => sum+i.qty,0);
+    const amount = items.reduce((sum,i) => sum+i.price*i.qty,0);
+    const total = packTotal(amount,qty);
+    preview.textContent = qty ? `${rupees(total)} for this selection${total < amount ? ' · Save '+rupees(amount-total) : ''}` : '';
+    productAddToBag.textContent = !product.in_stock ? 'Sold out' : panel.dataset.count === '1' ? 'Add to bag' : `Add ${qty} dresses to bag`;
+    for (const select of extras.querySelectorAll('select')) {
+      const item = variants.get(select.value);
+      select.previousElementSibling.src = item.image_url;
+    }
+  }
+  function choose(count, restore = []) {
+    panel.dataset.count = count;
+    buttons.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.count) === count)));
+    const quantityRow = productQuantity?.closest('.product-popup-quantity');
+    if (quantityRow) quantityRow.style.display = count > 1 ? 'none' : '';
+    if (count > 1) setProductQuantity(1,true);
+    extras.replaceChildren();
+    for (let index=0; index<count-1; index++) {
+      const row = document.createElement('div');
+      const select = document.createElement('select');
+      select.setAttribute('aria-label', `Dress ${index+2} and size`);
+      for (const [id,item] of variants) select.add(new Option(`${item.name} · ${item.size} · ${rupees(item.price)}`,id));
+      const p = related[index];
+      const size = productSizes.querySelector('.selected')?.dataset.size;
+      select.value = variants.has(restore[index]) ? restore[index] : String((p.variants.find(v => v.size===size) || p.variants[0]).id);
+      const photo = new Image();
+      photo.alt = '';
+      row.append(photo,select);
+      extras.append(row);
+    }
+    update();
+  }
+  buttons.forEach((b,i) => {
+    b.disabled = !product.in_stock || related.length < i;
+    b.onclick = () => choose(i+1);
+  });
+  extras.onchange = update;
+  productSizes.onclick = update;
+  if (productQuantityIncrease) productQuantityIncrease.onclick = productQuantityDecrease.onclick = update;
+  choose(buttons[selectedPack-1]?.disabled ? 1 : selectedPack, previous);
+  panel.querySelector('input').value = pin;
+  panel.querySelector('input').oninput = () => { revision++; output.textContent=''; };
+  panel.querySelector('form').onsubmit = async event => {
+    event.preventDefault();
+    const request = ++revision;
+    output.textContent = 'Checking…';
+    try {
+      const response = await fetch('/api/store/delivery',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({pincode:panel.querySelector('input').value,items:selected().map(({product_id,qty})=>({product_id,qty}))})});
+      const data = await response.json();
+      if (request === revision) output.textContent = response.ok ?
+        `${data.region ? [data.region.district,data.region.state].filter(Boolean).join(', ')+' · ' : ''}Estimated arrival ${data.delivery} · ${data.shipping ? rupees(data.shipping) : 'Free shipping'} for this selection. Holidays may affect delivery.` : data.error;
+    } catch { if (request === revision) output.textContent = 'Delivery estimate unavailable. Try again.'; }
+  };
+  panel.catalogSignature = signature;
+  panel.updateSelection = update;
+  panel.addSelection = () => addDressSelection(selected());
+  return panel.addSelection;
+}
+
 function openProductPopup(product, recordView = true) {
   const refreshing = !recordView && currentProduct?.id === product.id;
   const previousSize = refreshing ? productSizes.querySelector('.size-option.selected')?.dataset.productId : null;
@@ -696,22 +851,7 @@ function openProductPopup(product, recordView = true) {
   }
   notifyButton.hidden = product.in_stock !== false;
   notifyButton.onclick = () => requestAvailability(product.id, notifyButton);
-  productAddToBag.onclick = () => {
-    const selectedSize = selectedProductSize();
-    if (!selectedSize) return;
-    const quantity = Number(productQuantity?.value ?? 1);
-    if (quantity < 1) return;
-    const variant = (product.variants || []).find(item => item.id === Number(selectedSize.dataset.productId));
-    addToBag(
-      product.name,
-      discountedPrice(variant?.price || product.price, variant?.discounted_price || product.discounted_price),
-      selectedSize.dataset.size,
-      product.image_url,
-      quantity,
-      Number(selectedSize.dataset.productId)
-    );
-    closeProductPopup();
-  };
+  productAddToBag.onclick = setupDressPacks(product, refreshing);
 
   productWishlistBtn.onclick = () => toggleWishlist(product);
   updateWishlistUI();
@@ -1622,7 +1762,7 @@ function renderCheckout() {
 
   placeBtn.disabled = false;
   const total = bag.reduce((s, i) => s + (i.price * i.qty), 0);
-  totalEl.textContent = rupees(total);
+  totalEl.textContent = rupees(packTotal(total,totalItems));
 
   itemsEl.innerHTML = bag.map((item, idx) => `
     <div class="cart-item">
@@ -1686,6 +1826,8 @@ function openAuthModal() {
 }
 
 function closeAuthModal() {
+  if (pendingDressSelection && currentUser) addDressSelection(pendingDressSelection);
+  pendingDressSelection = null;
   if (authOverlay) {
     authOverlay.classList.remove('open');
     document.body.style.overflow = '';

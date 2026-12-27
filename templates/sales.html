@@ -15,7 +15,15 @@
             </tr>
             {% for s in sales %}
             <tr>
-                <td style="overflow-wrap:anywhere;">{{ s.order_number or 'Manual sale' }}</td>
+                <td style="overflow-wrap:anywhere;">{{ s.order_number or 'Manual sale' }}
+                    {% if s.ship_with %}<p><strong>Ship with {{ s.ship_with }}</strong></p>{% endif %}
+                    {% if s.reason or s.hesitation %}
+                    <details><summary>Customer feedback</summary>
+                      <p>What made you buy? {{ s.reason or '—' }}</p>
+                      <p>What almost stopped you? {{ s.hesitation or '—' }}</p>
+                    </details>
+                    {% endif %}
+                </td>
                 <td>{{ s.date.strftime('%d %b %Y') }}</td>
                 <td>
                     <strong>{{ s.product_name }}</strong>

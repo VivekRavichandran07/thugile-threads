@@ -3,6 +3,7 @@ let checkoutQuote = null;
 let quoteRequest = 0;
 const discountCartKey = () => JSON.stringify(bag.map(item => [item.product_id, item.qty]));
 const checkoutDetails = () => ({
+  include_delivery: true,
   address_id: Number(sessionStorage.getItem('selected_address_id')),
   discount_code: appliedDiscount?.cartKey === discountCartKey() ? appliedDiscount.code : null,
   items: bag.map(item => ({product_id: item.product_id, qty: item.qty}))
@@ -103,6 +104,8 @@ async function renderCheckout(refreshAddress = true) {
   const placeBtn = document.getElementById('place-order-btn');
   placeBtn.disabled = true;
   shippingEl.textContent = '—';
+  document.getElementById('checkout-delivery').textContent = '';
+  document.getElementById('checkout-discount-summary').hidden = true;
   quoteError.textContent = '';
   document.getElementById('checkout-total').textContent = '—';
   if (refreshAddress) await renderSelectedAddress();
@@ -148,6 +151,11 @@ async function renderCheckout(refreshAddress = true) {
     if (!response.ok) throw new Error(quote.error || 'Could not calculate shipping.');
     checkoutQuote = {body, total: quote.total};
     shippingEl.textContent = quote.shipping === 0 ? 'Free' : rupees(quote.shipping);
+    document.getElementById('checkout-delivery').textContent = `Estimated arrival ${quote.delivery} · Postal holidays may affect delivery.`;
+    const summary = document.getElementById('checkout-discount-summary');
+    summary.hidden = !quote.discount && totalItems <= 10;
+    summary.textContent = totalItems > 10 ? 'Pack savings end at 10 dresses.' :
+      `${quote.pack_rate ? quote.pack_rate+'% pack savings' : 'Discount'} · −${rupees(quote.discount)}`;
     totalEl.textContent = rupees(quote.total);
     placeBtn.disabled = paymentInProgress;
   } catch (error) {

@@ -184,9 +184,17 @@ def init_db():
         ("shipping_charge", "REAL NOT NULL DEFAULT 0"),
         ("fulfillment_status", "TEXT NOT NULL DEFAULT 'Ordered'"),
         ("tracking_details", "TEXT NOT NULL DEFAULT ''"),
+        ("shipment_parent", "TEXT"),
+        ("paid_at", "TEXT"),
     ):
         if column not in order_columns:
             conn.execute(f"ALTER TABLE orders ADD COLUMN {column} {definition}")
+    conn.execute("""CREATE UNIQUE INDEX IF NOT EXISTS one_shipment_addon
+                    ON orders(shipment_parent) WHERE shipment_parent IS NOT NULL
+                    AND payment_state IN ('PENDING','COMPLETED')""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS order_feedback (
+                    order_id INTEGER PRIMARY KEY REFERENCES orders(id),
+                    reason TEXT NOT NULL, hesitation TEXT NOT NULL, submitted_at TEXT NOT NULL)""")
     sale_columns = {row[1] for row in conn.execute("PRAGMA table_info(sales)")}
     for column, definition in (("order_id", "INTEGER"), ("order_item_index", "INTEGER"),
                                ("product_name", "TEXT")):

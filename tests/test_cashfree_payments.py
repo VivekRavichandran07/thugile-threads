@@ -119,6 +119,98 @@ def cashfree_client(tmp_path, monkeypatch):
     return client, database_path
 
 
+@pytest.mark.parametrize("quantity,rate", [(1,0),(2,0),(3,10),(4,15),(5,15),(6,20),(9,20),(10,20),(11,0)])
+def test_automatic_pack_totals(cashfree_client, quantity, rate):
+    client, path = cashfree_client
+    with sqlite3.connect(path) as conn:
+        conn.execute("UPDATE products SET quantity=12")
+    items = [{"product_id": client.product_id, "qty": quantity}]
+    body = dict(address_id=1, items=items, include_delivery=True)
+    quote = client.post("/api/store/checkout/quote", json=body).json
+    estimate = client.post("/api/store/delivery", json=dict(items=items, pincode="600001")).json
+    assert quote["pack_rate"] == rate
+    assert quote["discount"] == quantity * 75 * rate / 100
+    assert quote["total"] == quantity * 75 - quote["discount"] + estimate["shipping"]
+    assert quote["shipping"] == shipping_charge("600001", quantity, Decimal("0"))
+    assert quote["delivery"] == estimate["delivery"]
+
+
+def test_paid_pack_feedback_and_shipment(cashfree_client, monkeypatch):
+    client, path = cashfree_client
+    with sqlite3.connect(path) as conn:
+        conn.execute("UPDATE products SET quantity=5")
+        extra = conn.execute("""INSERT INTO products (name,sku,size,selling_price,quantity,created_at)
+                                VALUES ('Matching dress','extra','M',120,3,'2026-01-01')""").lastrowid
+    charges = {}
+
+    def create(url, **kwargs):
+        body = kwargs["json"]
+        charges[body["order_id"]] = body["order_amount"]
+        return FakeResponse(dict(order_id=body["order_id"],payment_session_id="session"))
+
+    def paid(url, **kwargs):
+        number = url.split("/")[-1]
+        return FakeResponse(dict(order_id=number,order_amount=charges[number],order_status="PAID",order_currency="INR"))
+
+    monkeypatch.setattr(app_module.requests, "post", create)
+    monkeypatch.setattr(app_module.requests, "get", paid)
+    endpoint = "/api/payments/cashfree"
+    items = [dict(product_id=client.product_id,qty=2),dict(product_id=extra,qty=1)]
+    parent = client.post(endpoint, json=dict(address_id=1,items=items)).json["merchant_order_id"]
+    assert charges[parent] == 243 + 189
+    followup = "/api/store/thank-you/" + parent
+    assert client.get(followup).status_code == 404
+    assert client.post(followup, json=dict(reason="test")).status_code == 404
+    with sqlite3.connect(path) as conn:
+        addon = conn.execute("""INSERT INTO products (name,sku,size,selling_price,quantity,created_at)
+                                VALUES ('Another dress','third','L',110,1,'2026-01-01')""").lastrowid
+    assert client.get(f"{endpoint}/{parent}/status").json["state"] == "COMPLETED"
+    assert client.get(followup).json["offer"]["variants"][0]["id"] == addon
+    with sqlite3.connect(path) as conn:
+        paid_at = conn.execute("SELECT paid_at FROM orders").fetchone()[0]
+        conn.execute("UPDATE orders SET paid_at='2000-01-01T00:00:00'")
+    assert client.get(followup).json["offer"] is None
+    with sqlite3.connect(path) as conn:
+        conn.execute("UPDATE orders SET paid_at=?, fulfillment_status='Shipped'", (paid_at,))
+    assert client.get(followup).json["offer"] is None
+    with sqlite3.connect(path) as conn:
+        conn.execute("UPDATE orders SET fulfillment_status='Ordered'")
+    other = app.test_client()
+    with other.session_transaction() as session:
+        session["user_id"] = 900
+    assert other.get(followup).status_code == 404
+    assert client.post(followup, json=dict(reason="Fit",hesitation="Price")).status_code == 200
+    assert not client.get(followup).json["survey"]
+    payload = dict(shipment_parent=parent,items=[dict(product_id=addon,qty=1)],quoted_total=110)
+    assert other.post(endpoint,json=payload).status_code == 400
+    assert client.post(endpoint,json={**payload,"items":[dict(product_id=extra,qty=1)],"quoted_total":120}).status_code == 400
+    assert client.post(endpoint,json={**payload,"quoted_total":1}).status_code == 400
+    child = client.post(endpoint,json=payload).json["merchant_order_id"]
+    assert charges[child] == 110
+    assert client.post(endpoint,json=payload).status_code == 400
+    with sqlite3.connect(path) as conn:
+        conn.execute("UPDATE users SET is_admin=1")
+    with monkeypatch.context() as patch:
+        patch.setattr(app_module.requests, "get", lambda *a,**kw: FakeResponse(dict(order_id=child,order_status="ACTIVE")))
+        client.post("/admin/sales/orders/1/fulfillment", data={"fulfillment_status":"Dispatched"})
+    with sqlite3.connect(path) as conn:
+        assert conn.execute("SELECT fulfillment_status FROM orders WHERE id=1").fetchone()[0] == "Ordered"
+    assert client.post("/api/user/cart",json={"cart":[dict(product_id=extra,qty=1)]}).status_code == 200
+    assert client.get(f"{endpoint}/{child}/status").json["state"] == "COMPLETED"
+    assert client.get(followup).json["offer"] is None
+    assert client.get("/api/store/thank-you/"+child).json["parent"] == parent
+    with sqlite3.connect(path) as conn:
+        assert conn.execute("SELECT reason,hesitation FROM order_feedback").fetchone()==("Fit","Price")
+        assert conn.execute("SELECT quantity FROM products WHERE id=?", (addon,)).fetchone()[0] == 0
+        assert conn.execute("SELECT count(*) FROM sales").fetchone()[0] == 3
+        assert conn.execute("SELECT count(*) FROM user_carts").fetchone()[0] == 1
+        assert conn.execute("SELECT count(DISTINCT shipping_address_json) FROM orders").fetchone()[0] == 1
+    assert b"Ship with" in client.get("/admin/sales").data
+    assert client.post("/admin/sales/orders/1/fulfillment",data={"fulfillment_status":"Dispatched"}).status_code == 303
+    with sqlite3.connect(path) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM orders WHERE fulfillment_status='Dispatched'").fetchone()[0] == 2
+
+
 def test_cashfree_checkout_uses_server_prices_and_confirms_only_verified_payment(
     cashfree_client, monkeypatch
 ):

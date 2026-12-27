@@ -6,7 +6,7 @@
   <title>Payment status | Thugile & Threads</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='storefront/style.css') }}">
   <style>
-    .payment-result{max-width:640px;margin:18vh auto;padding:40px 24px;text-align:center}.payment-result h1{font-size:clamp(2rem,5vw,3rem)}.payment-result p{line-height:1.7;color:#5c5248}.payment-result a{display:inline-block;margin:12px;color:var(--terracotta)}
+    .payment-result{max-width:640px;margin:5vh auto;padding:40px 20px;text-align:center;overflow-wrap:anywhere}.payment-result h1{font-size:clamp(2rem,5vw,3rem)}.payment-result p{line-height:1.7;color:#5c5248}.payment-result a{display:inline-block;margin:12px;color:var(--terracotta)}
   </style>
 </head>
 <body class="inner-page">
@@ -15,10 +15,103 @@
     <h1>Payment status</h1>
     <p id="payment-result-message" role="status" aria-live="polite">Verifying your payment with Cashfree...</p>
     <p id="payment-result-order"></p>
+    <form id="extra-dress" class="after-order" hidden>
+      <p class="eyebrow">One more for the same parcel</p>
+      <img alt="" width="105" height="138">
+      <h2></h2>
+      <label>Choose a size<select required></select></label>
+      <p>No extra postage. Available for 15 minutes after payment, before dispatch. This separate purchase needs fresh Cashfree approval and won’t change your original discount.</p>
+      <button disabled>Pay separately</button>
+      <p role="status"></p>
+    </form>
+    <form id="order-survey" class="after-order" hidden>
+      <h2>Tell us about your order</h2>
+      <p>Optional · Answer either question or both.</p>
+      <label>What made you buy?<textarea name="reason" rows="2" maxlength="500"></textarea></label>
+      <label>What almost stopped you?<textarea name="hesitation" rows="2" maxlength="500"></textarea></label>
+      <button>Share feedback</button>
+      <p role="status"></p>
+    </form>
     <a href="/shop/orders">View my orders</a>
     <a href="/shop/">Continue shopping</a>
   </main>
+  <script src="https://sdk.cashfree.com/js/v3/cashfree.js" async></script>
   <script nonce="{{ csp_nonce() }}">
+    async function postJSON(url, payload) {
+      const response = await fetch(url, {
+        method:'POST', headers:{'Content-Type':'application/json',
+          'X-CSRFToken':document.querySelector('meta[name="csrf-token"]').content},
+        body:JSON.stringify(payload)
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Please try again.');
+      return data;
+    }
+    async function afterPayment(orderId) {
+      const endpoint = '/api/store/thank-you/' + encodeURIComponent(orderId);
+      const res = await fetch(endpoint);
+      if (!res.ok) return;
+      const {offer, survey, parent} = await res.json();
+      if (parent) {
+        document.getElementById('payment-result-order').textContent += ' · Ships with ' + parent;
+        return;
+      }
+      localStorage.removeItem('tnt_cart');
+      sessionStorage.removeItem('selected_address_id');
+      const feedback = document.getElementById('order-survey');
+      feedback.hidden = !survey;
+      feedback.onsubmit = async event => {
+        event.preventDefault();
+        const button = feedback.querySelector('button');
+        button.disabled = true;
+        try {
+          await postJSON(endpoint,Object.fromEntries(new FormData(feedback)));
+          feedback.textContent = 'Thank you for sharing your feedback.';
+          feedback.setAttribute('role','status');
+        } catch (error) {
+          feedback.querySelector('[role=status]').textContent = error.message;
+          button.disabled = false;
+        }
+      };
+      if (!offer) return;
+      const form = document.getElementById('extra-dress');
+      const sizes = form.querySelector('select');
+      const button = form.querySelector('button');
+      form.querySelector('h2').textContent = offer.name;
+      if (offer.image) form.querySelector('img').src = offer.image;
+      else form.querySelector('img').hidden = true;
+      sizes.add(new Option('Select size',''));
+      for (const v of offer.variants) sizes.add(new Option(v.size+' · ₹'+v.price.toLocaleString('en-IN'),v.id));
+      sizes.onchange = () => {
+        const v = offer.variants.find(item => item.id === Number(sizes.value));
+        button.disabled = !v;
+        button.textContent = v ? 'Pay ₹'+v.price.toLocaleString('en-IN')+' via Cashfree' : 'Pay separately';
+      };
+      form.hidden = false;
+      const remaining = Date.parse(offer.expires) - Date.now();
+      window.setTimeout(() => { form.hidden = true; }, Math.max(0,remaining));
+      form.onsubmit = async event => {
+        event.preventDefault();
+        const v = offer.variants.find(item => item.id === Number(sizes.value));
+        if (!v || button.disabled) return;
+        sizes.disabled = button.disabled = true;
+        const status = form.querySelector('[role=status]');
+        try {
+          if (!window.Cashfree) throw new Error('Cashfree is loading. Please try again.');
+          status.textContent = 'Opening secure payment…';
+          const data = await postJSON('/api/payments/cashfree', {
+            shipment_parent:orderId, items:[{product_id:v.id,qty:1}], quoted_total:v.price
+          });
+          const result = await window.Cashfree({mode:data.cashfree_mode}).checkout({
+            paymentSessionId:data.payment_session_id, redirectTarget:'_self'
+          });
+          if (result?.error) throw new Error(result.error.message);
+        } catch (error) {
+          status.textContent = error.message;
+          sizes.disabled = button.disabled = false;
+        }
+      };
+    }
     (async function verifyPayment() {
       const params = new URLSearchParams(window.location.search);
       const orderId = params.get('order_id');
@@ -37,9 +130,11 @@
           const data = await response.json();
           if (!response.ok) throw new Error(data.error || 'Unable to verify payment.');
           if (data.state === 'COMPLETED') {
-            localStorage.removeItem('tnt_cart');
-            sessionStorage.removeItem('selected_address_id');
+            document.querySelector('.payment-result h1').textContent = 'Thank you!';
             message.textContent = 'Payment confirmed. Thank you for your order.';
+            afterPayment(orderId).catch(() => {
+              message.textContent += ' Optional extras could not load.';
+            });
             return;
           }
           if (data.state === 'FAILED') {

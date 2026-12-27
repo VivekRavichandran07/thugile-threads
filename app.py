@@ -25,7 +25,7 @@ from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from db import get_connection, init_db, now_iso
 from image_assets import product_image_alt, webp_image_url
-from shipping import shipping_charge
+from shipping import shipping_charge, delivery_window, postal_region
 
 
 def load_env_file(path):
@@ -874,6 +874,7 @@ def store_catalog():
                 "sku": product["sku"],
                 "size": size,
                 "price": product["selling_price"],
+                "stock": product["quantity"],
                 "discounted_price": product["discounted_price"] or product["selling_price"],
             })
     # Oldest listing keeps the plain name slug so existing links never move.
@@ -1160,7 +1161,12 @@ def product_page(slug):
     ]
     structured[0] = {key: value for key, value in structured[0].items() if value is not None}
     json_ld = json.dumps(structured, ensure_ascii=True, separators=(",", ":")).replace("<", "\\u003c")
-    recommendations = [item for item in catalog if item["slug"] != slug and item["in_stock"]][:4]
+    recommendations = sorted(
+        (item for item in catalog if item["name"] != product["name"] and item["in_stock"]),
+        key=lambda item: (item["category"] != product["category"],
+                          item["office_wear"] != product["office_wear"],
+                          abs(item["discounted_price"] - product["discounted_price"])),
+    )[:4]
     related = []
     for index, item in enumerate(recommendations):
         gallery = product_page_images(item)
@@ -1996,7 +2002,7 @@ def build_order_items(raw_items):
                 """
                 SELECT id, name, sku, color, size, discounted_price, selling_price, quantity
                 FROM products
-                WHERE id = ?
+                WHERE id = ? AND is_archived = 0
                 """,
                 (product_id,),
             ).fetchone()
@@ -2090,6 +2096,8 @@ def validate_discount():
         return jsonify({"error": "Enter a discount code."}), 400
     try:
         items, subtotal = build_order_items(data.get("items"))
+        if pack_rate(sum(item["qty"] for item in items)):
+            raise ValueError("Your automatic pack discount is already applied.")
         conn = get_connection()
         try:
             _, total, discount, code = apply_first_order_discount(conn, session["user_id"], data["code"], items, subtotal)
@@ -2127,12 +2135,47 @@ def checkout_address(conn, user_id, address_id):
     return address
 
 
+def pack_rate(count):
+    if 6 <= count <= 10:
+        return 20
+    if 4 <= count <= 5:
+        return 15
+    return 10 if count == 3 else 0
+
+
 def checkout_totals(conn, user_id, address, code, items, subtotal):
-    items, merchandise, discount, code = apply_first_order_discount(
-        conn, user_id, code, items, subtotal
-    )
-    shipping = shipping_charge(address["pincode"], sum(item["qty"] for item in items), merchandise)
+    count = sum(item["qty"] for item in items)
+    rate = pack_rate(count)
+    if rate:
+        if code:
+            raise ValueError("Remove your code to use the automatic pack discount.")
+        factor = Decimal(100 - rate) / 100
+        items = [{**item, "unit_price": float(Decimal(str(item["unit_price"])) * factor)}
+                 for item in items]
+        merchandise = (subtotal * factor).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        discount = subtotal - merchandise
+        if merchandise < 1:
+            raise ValueError("The discounted order total must be at least ₹1.")
+    else:
+        items, merchandise, discount, code = apply_first_order_discount(
+            conn, user_id, code, items, subtotal
+        )
+    shipping = shipping_charge(address["pincode"], count, merchandise)
     return items, merchandise, discount, code, shipping
+
+
+@app.post("/api/store/delivery")
+def product_delivery():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("pincode"), str):
+        return jsonify(error="Enter a six-digit PIN code."), 400
+    try:
+        items, subtotal = build_order_items(data.get("items"))
+        _, _, _, _, shipping = checkout_totals(None, None, data, None, items, subtotal)
+        region = postal_region(data["pincode"].strip())
+        return jsonify(shipping=float(shipping), delivery=delivery_window(data["pincode"]), region=region)
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
 
 
 @app.route("/api/store/checkout/quote", methods=["POST"])
@@ -2147,17 +2190,88 @@ def checkout_quote():
         conn = get_connection()
         try:
             address = checkout_address(conn, session["user_id"], data.get("address_id"))
-            _, merchandise, _, _, shipping = checkout_totals(
+            _, merchandise, discount, _, shipping = checkout_totals(
                 conn, session["user_id"], address, data.get("discount_code"), items, subtotal
             )
         finally:
             conn.close()
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
-    response = jsonify({"merchandise": float(merchandise), "shipping": float(shipping),
-                        "total": float(merchandise + shipping)})
+    quote = {"merchandise": float(merchandise), "shipping": float(shipping),
+             "total": float(merchandise + shipping)}
+    if data.get("include_delivery"):
+        quote.update(delivery=delivery_window(address["pincode"]), discount=float(discount),
+                     pack_rate=pack_rate(sum(item["qty"] for item in items)))
+    response = jsonify(quote)
     response.headers["Cache-Control"] = "private, no-store"
     return response
+
+
+def paid_order(conn, number):
+    if not isinstance(number, str) or not session.get("user_id"):
+        return None
+    return conn.execute(
+        "SELECT * FROM orders WHERE order_number=? AND user_id=? AND payment_state='COMPLETED'",
+        (number, session["user_id"]),
+    ).fetchone()
+
+
+def shipment_offer(conn, order):
+    if (not order or order["shipment_parent"] or order["fulfillment_status"] != "Ordered"
+            or order["status"] != "confirmed"
+            or not order["paid_at"] or order["tracking_details"]
+            or datetime.fromisoformat(order["paid_at"]) < datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=15)):
+        return None
+    if conn.execute("SELECT 1 FROM orders WHERE shipment_parent=? AND payment_state IN ('PENDING','COMPLETED')",
+                    (order["order_number"],)).fetchone():
+        return None
+    bought = json.loads(order["items"])
+    names = {item["name"] for item in bought}
+    choices = conn.execute("""
+        SELECT id, name, size, color, image_url, COALESCE(NULLIF(discounted_price,0),selling_price) AS price
+        FROM products WHERE quantity>0 AND is_archived=0
+        ORDER BY category IS (SELECT category FROM products WHERE id=?) DESC,
+                 size=? DESC, ABS(COALESCE(NULLIF(discounted_price,0),selling_price)-?), id
+    """, (bought[0]["product_id"], bought[0]["size"], bought[0]["unit_price"])).fetchall()
+    match = next((p for p in choices if p["name"] not in names and p["price"] > 0), None)
+    if not match:
+        return None
+    variants = {}
+    for p in choices:
+        if (p["name"], p["color"]) == (match["name"], match["color"]) and p["price"] > 0:
+            size = p["size"] or "M"
+            variants.setdefault(size, dict(id=p["id"], size=size, price=p["price"]))
+    images = product_image_variants(match["name"], match["image_url"])
+    return dict(name=match["name"], image=images[0] if images else "", variants=list(variants.values()),
+                expires=(datetime.fromisoformat(order["paid_at"]) + timedelta(minutes=15)).isoformat()+"Z")
+
+
+@app.route("/api/store/thank-you/<number>", methods=["GET", "POST"])
+def thank_you(number):
+    conn = get_connection()
+    try:
+        order = paid_order(conn, number)
+        if not order:
+            abort(404)
+        if request.method == "POST":
+            data = request.get_json(silent=True)
+            if not isinstance(data, dict) or any(not isinstance(data.get(key, ""), str)
+                                                for key in ("reason", "hesitation")):
+                return jsonify(error="Invalid response."), 400
+            answers = [data.get(key, "").strip() for key in ("reason", "hesitation")]
+            if not any(answers) or any(len(answer) > 500 for answer in answers):
+                return jsonify(error="Answer at least one question, up to 500 characters each."), 400
+            with conn:
+                conn.execute("INSERT OR IGNORE INTO order_feedback VALUES (?, ?, ?, ?)",
+                             (order["id"], *answers, now_iso()))
+            return jsonify(ok=True)
+        answered = conn.execute("SELECT 1 FROM order_feedback WHERE order_id=?", (order["id"],)).fetchone()
+        response = jsonify(offer=shipment_offer(conn, order), survey=not answered and not order["shipment_parent"],
+                           parent=order["shipment_parent"])
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+    finally:
+        conn.close()
 
 
 @app.route("/api/payments/cashfree", methods=["POST"])
@@ -2173,10 +2287,21 @@ def cashfree_create_payment():
         conn = get_connection()
         try:
             conn.execute("BEGIN IMMEDIATE")
-            address = checkout_address(conn, session["user_id"], data.get("address_id"))
-            items, merchandise, discount, discount_code, shipping = checkout_totals(
-                conn, session["user_id"], address, data.get("discount_code"), items, total
-            )
+            parent = data.get("shipment_parent")
+            if parent is not None:
+                order = paid_order(conn, parent)
+                offer = shipment_offer(conn, order)
+                if (not offer or len(items) != 1 or items[0]["qty"] != 1 or data.get("discount_code")
+                        or not any(v["id"] == items[0]["product_id"] and v["price"] == float(total)
+                                   for v in offer["variants"]) or "quoted_total" not in data):
+                    raise ValueError("This add-on is no longer available. Your original order is confirmed.")
+                address = json.loads(order["shipping_address_json"])
+                merchandise, discount, discount_code, shipping = total, Decimal(0), None, Decimal(0)
+            else:
+                address = checkout_address(conn, session["user_id"], data.get("address_id"))
+                items, merchandise, discount, discount_code, shipping = checkout_totals(
+                    conn, session["user_id"], address, data.get("discount_code"), items, total
+                )
             total = merchandise + shipping
             if "quoted_total" in data and data["quoted_total"] != float(total):
                 raise ValueError("Your checkout total changed. Review the updated total before paying.")
@@ -2187,11 +2312,11 @@ def cashfree_create_payment():
                 """INSERT INTO orders
                     (user_id, order_number, cashfree_order_id, total_amount, status,
                      payment_state, shipping_address_json, items, created_at, discount_code,
-                     discount_amount, shipping_charge)
-                VALUES (?, ?, ?, ?, 'pending', 'PENDING', ?, ?, ?, ?, ?, ?)""",
+                     discount_amount, shipping_charge, shipment_parent)
+                VALUES (?, ?, ?, ?, 'pending', 'PENDING', ?, ?, ?, ?, ?, ?, ?)""",
                 (session["user_id"], order_number, order_number, float(total),
                  json.dumps(dict(address)), json.dumps(items), now_iso(), discount_code,
-                 float(discount), float(shipping)),
+                 float(discount), float(shipping), parent),
             )
             conn.commit()
         except Exception:
@@ -2205,6 +2330,7 @@ def cashfree_create_payment():
                 "order_id": order_number,
                 "order_amount": float(total),
                 "order_currency": "INR",
+                **({"order_expiry_time": (datetime.now(timezone.utc) + timedelta(minutes=20)).isoformat(timespec="seconds")} if parent else {}),
                 "customer_details": {
                     "customer_id": f"user_{session['user_id']}",
                     "customer_name": address["name"],
@@ -2404,6 +2530,7 @@ def order_confirmation_message(order, audience):
         "A paid order is ready to fulfil." if store_copy else f"Thank you for your order, {address['name']}.",
         "",
         f"Order: {order['order_number']}",
+        *([f"Ship together with: {order['shipment_parent']}"] if order["shipment_parent"] else []),
         f"Placed: {order['created_at']}",
         "Payment: Confirmed",
         "",
@@ -2536,7 +2663,7 @@ def verify_cashfree_order(merchant_order_id, user_id=None, *, webhook=False):
 
     conn = get_connection()
     order = conn.execute(
-        "SELECT id, user_id, order_number, total_amount, status, payment_state "
+        "SELECT id, user_id, order_number, total_amount, status, payment_state, shipment_parent "
         "FROM orders WHERE order_number = ? AND (? IS NULL OR user_id = ?)",
         (merchant_order_id, user_id, user_id),
     ).fetchone()
@@ -2600,14 +2727,16 @@ def verify_cashfree_order(merchant_order_id, user_id=None, *, webhook=False):
                 changed = conn.execute(
                     """
                     UPDATE orders
-                    SET payment_state = ?, status = ?, cashfree_order_id = ?
+                    SET payment_state = ?, status = ?, cashfree_order_id = ?,
+                        paid_at = CASE WHEN ? = 'COMPLETED' THEN ? ELSE paid_at END
                     WHERE id = ? AND user_id = ? AND payment_state != 'COMPLETED'
                     """,
-                    (payment_state, order_status, merchant_order_id, order["id"], order["user_id"]),
+                    (payment_state, order_status, merchant_order_id, payment_state, now_iso(), order["id"], order["user_id"]),
                 )
                 if payment_state == "COMPLETED" and changed.rowcount:
                     record_order_sales(conn, order["id"], deduct_inventory=True)
-                    conn.execute("DELETE FROM user_carts WHERE user_id = ?", (order["user_id"],))
+                    if not order["shipment_parent"]:
+                        conn.execute("DELETE FROM user_carts WHERE user_id = ?", (order["user_id"],))
                     conn.executemany(
                         "INSERT INTO order_confirmation_emails (order_id, audience) VALUES (?, ?)",
                         ((order["id"], audience) for audience in ("customer", "store")),
@@ -2967,10 +3096,13 @@ def sales():
         """
         SELECT sales.*, COALESCE(sales.product_name, products.name) AS display_product_name,
                orders.order_number, orders.shipping_address_json, orders.items AS order_items,
-               orders.fulfillment_status, orders.tracking_details
+               orders.fulfillment_status, orders.tracking_details, orders.shipment_parent,
+               feedback.reason, feedback.hesitation, addon.order_number AS addon_number
         FROM sales
         LEFT JOIN products ON sales.product_id = products.id
         LEFT JOIN orders ON sales.order_id = orders.id
+        LEFT JOIN order_feedback feedback ON feedback.order_id = orders.id
+        LEFT JOIN orders addon ON addon.shipment_parent = orders.order_number AND addon.payment_state='COMPLETED'
         ORDER BY sales.date DESC
         """
     ).fetchall()
@@ -3005,6 +3137,8 @@ def sales():
             "total_amount": round(r["quantity"] * r["selling_price"], 2),
             "customer": address.get("name") or r["customer"],
             "order_number": r["order_number"],
+            "ship_with": r["shipment_parent"] or r["addon_number"],
+            "reason": r["reason"], "hesitation": r["hesitation"],
             "order_id": r["order_id"] if r["order_number"] else None,
             "fulfillment_status": r["fulfillment_status"],
             "tracking_details": r["tracking_details"],
@@ -3023,11 +3157,25 @@ def update_sale_fulfillment(order_id):
     conn = get_connection()
     email_pending = False
     try:
+        pending = conn.execute("""SELECT child.order_number FROM orders child JOIN orders parent
+            ON parent.order_number=child.shipment_parent WHERE parent.id=? AND child.payment_state='PENDING'""",
+            (order_id,)).fetchone()
+        if pending:
+            verify_cashfree_order(pending["order_number"])
         with conn:
+            conn.execute("BEGIN IMMEDIATE")
+            parent = conn.execute("SELECT COALESCE(shipment_parent, order_number) FROM orders WHERE id=? AND payment_state='COMPLETED'",
+                                  (order_id,)).fetchone()
+            if not parent:
+                abort(404)
+            if conn.execute("SELECT 1 FROM orders WHERE shipment_parent=? AND payment_state='PENDING'",
+                            (parent[0],)).fetchone():
+                flash("An add-on payment is pending. Wait for payment confirmation before dispatch.", "info")
+                return redirect(url_for("sales"), code=303)
             updated = conn.execute(
                 """UPDATE orders SET fulfillment_status = ?, tracking_details = ?
-                   WHERE id = ? AND payment_state = 'COMPLETED'""",
-                (fulfillment_status, tracking_details, order_id),
+                   WHERE (order_number = ? OR shipment_parent = ?) AND payment_state = 'COMPLETED'""",
+                (fulfillment_status, tracking_details, parent[0], parent[0]),
             )
             if not updated.rowcount:
                 abort(404)
