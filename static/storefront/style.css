@@ -1334,7 +1334,7 @@ em,i,cite,.first-order-offer h2 em{font-style:normal}
 #dress-benefits,.buy-assurances,.pack-tabs,.pack-extras>div,.pin-check div {display:flex;gap:8px;align-items:center}
 #dress-benefits{list-style:none;flex-wrap:wrap;margin:0;padding:0;gap:6px 16px}
 #dress-benefits li,.buy-assurances span{color:#304438;font:500 13px/1.45 var(--sans)}
-#dress-benefits li::before{content:"✓";margin-right:6px;color:#57734d}
+#dress-benefits li+li::before{content:"";display:inline-block;width:6px;height:6px;margin:0 9px 2px 0;background:#57734d}
 .buy-assurances{flex-wrap:wrap;justify-content:center;padding:12px 8px;border:1px solid #ccd5c6;border-radius:10px;background:#fafaf6;gap:10px 16px}
 .buy-assurances span{display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}
 .buy-assurances svg{width:27px;height:23px;flex-shrink:0}
@@ -1404,7 +1404,7 @@ em,i,cite,.first-order-offer h2 em{font-style:normal}
 .catalog-price-slider { accent-color: var(--forest); }
 
 .cart-quantity {
-  background: var(--shop-malai);
+  background: #f3f8fb;
   border-color: var(--shop-mehroon);
 }
 .cart-quantity output,
@@ -1413,8 +1413,8 @@ em,i,cite,.first-order-offer h2 em{font-style:normal}
 }
 .cart-quantity button,
 .product-popup-quantity button {
-  width: 36px;
-  height: 36px;
+  width: 26px;
+  height: 26px;
   background: var(--shop-mehroon);
   color: var(--shop-ivory);
   border-color: var(--shop-mehroon);
@@ -1429,8 +1429,15 @@ em,i,cite,.first-order-offer h2 em{font-style:normal}
   opacity: .35;
   cursor: not-allowed;
 }
+.product-popup-quantity button {
+  width: 36px;
+  height: 36px;
+}
 @media (max-width: 640px) {
-  .cart-quantity button,
+  .cart-quantity button {
+    width: 26px;
+    height: 26px;
+  }
   .product-popup-quantity button {
     width: 44px;
     height: 44px;
