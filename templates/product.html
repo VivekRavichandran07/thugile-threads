@@ -80,7 +80,7 @@
           <div class="product-popup-thumbnails" id="product-thumbnails"></div>
           <div class="product-popup-gallery-stage">
             <div class="product-popup-main-image" id="product-main-image"><img src="{{ images[0] }}" alt="{{ product_image_alt(images[0], product.name) }}" width="720" height="960" fetchpriority="high"></div>
-            <div class="product-popup-image-stack" id="product-image-stack" aria-label="Product images">{% for image in images %}<img class="product-stack-image" src="{{ image }}" alt="{{ product_image_alt(image, product.name) }}" loading="lazy">{% endfor %}</div>
+            <div class="product-popup-image-stack" id="product-image-stack" aria-label="Product images">{% for image in images[1:] %}<img class="product-stack-image" src="{{ image }}" alt="{{ product_image_alt(image, product.name) }}" loading="lazy">{% endfor %}</div>
           </div>
         </div>
       </div>

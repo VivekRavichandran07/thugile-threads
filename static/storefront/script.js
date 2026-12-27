@@ -625,7 +625,6 @@ function openProductPopup(product, recordView = true) {
   const previousSize = refreshing ? productSizes.querySelector('.size-option.selected')?.dataset.productId : null;
   currentProduct = product;
   if (recordView) trackProductView(product.name);
-  currentImageIndex = 0;
   productName.textContent = product.name;
   const fabricColor = document.getElementById('product-fabric-color');
   if (fabricColor) {
@@ -660,20 +659,25 @@ function openProductPopup(product, recordView = true) {
   });
 
   const productImage = imageFor(product.image_url, 0, product.name);
-  const images = product.image_variants?.length ? product.image_variants : productImageVariants(productImage);
-  productMainImage.innerHTML = `<img src="${images[0]}" alt="${escapeHtml(productImageAlt(product, images[0]))}" tabindex="0" role="button" aria-label="Enlarge product photo">`;
+  const images = [...new Set(product.image_variants?.length ? product.image_variants : productImageVariants(productImage))];
+  if (!refreshing || currentImageIndex >= images.length) currentImageIndex = 0;
+  const renderPhotos = () => {
+    const main = images[currentImageIndex];
+    productMainImage.innerHTML = `<img src="${main}" alt="${escapeHtml(productImageAlt(product, main))}" tabindex="0" role="button" aria-label="Enlarge product photo">`;
+    productImageStack.innerHTML = images.filter(img => img !== main).map(img => `
+      <img class="product-stack-image" tabindex="0" role="button" aria-label="Enlarge product photo" src="${img}" alt="${escapeHtml(productImageAlt(product, img))}" loading="lazy">
+    `).join('');
+  };
+  renderPhotos();
   productThumbnails.innerHTML = images.map((img, i) => `
-    <button class="thumb ${i === 0 ? 'active' : ''}" data-index="${i}">
+    <button class="thumb ${i === currentImageIndex ? 'active' : ''}" data-index="${i}">
       <img src="${img}" alt="View ${i + 1}" loading="lazy">
     </button>
-  `).join('');
-  productImageStack.innerHTML = images.map((img, i) => `
-    <img class="product-stack-image" tabindex="0" role="button" aria-label="Enlarge product photo" src="${img}" alt="${escapeHtml(productImageAlt(product, img))}" loading="lazy">
   `).join('');
 
   const selectProductImage = (imageControl) => {
       currentImageIndex = Number(imageControl.dataset.index);
-      productMainImage.innerHTML = `<img src="${images[currentImageIndex]}" alt="${escapeHtml(productImageAlt(product, images[currentImageIndex]))}" tabindex="0" role="button" aria-label="Enlarge product photo">`;
+      renderPhotos();
       productThumbnails.querySelectorAll('.thumb').forEach(t => t.classList.remove('active'));
       productThumbnails.querySelector(`.thumb[data-index="${currentImageIndex}"]`)?.classList.add('active');
       imageControl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
