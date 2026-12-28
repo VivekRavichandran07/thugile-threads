@@ -1001,7 +1001,7 @@ function renderProducts(products) {
     const [cover, ...otherImages] = catalogCardImages(product, index);
     const hoverImages = [cover, ...otherImages].join(',');
     const hoverAlt = JSON.stringify([cover, ...otherImages].map(src => productImageAlt(product, src)));
-    return `<article class="product reveal${product.in_stock === false ? ' sold-out' : ''}"><div class="product-image reveal"><img src="${escapeHtml(cover)}" data-hover-images="${escapeHtml(hoverImages)}" data-hover-alt="${escapeHtml(hoverAlt)}" alt="${escapeHtml(productImageAlt(product, cover))}" loading="lazy">${tag}</div><div class="product-info"><div><h3><a class="product-link" href="${escapeHtml(productUrl(product))}" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</a></h3><p>${escapeHtml(details)}</p><div class="product-card-sizes">${sizeOptions}</div><button class="size-guide-btn" data-item="${escapeHtml(product.name)}">Size Guide</button>${product.in_stock === false ? `<button class="notify-available-btn" data-product-id="${product.id}">Notify when available</button>` : ''}</div><div class="buy"><span class="product-card-price">${priceMarkup(product.price, product.discounted_price)}</span>${action}</div></div></article>`;
+    return `<article class="product${product.in_stock === false ? ' sold-out' : ''}"><div class="product-image"><img src="${escapeHtml(cover)}" data-hover-images="${escapeHtml(hoverImages)}" data-hover-alt="${escapeHtml(hoverAlt)}" alt="${escapeHtml(productImageAlt(product, cover))}" loading="lazy">${tag}</div><div class="product-info"><div><h3><a class="product-link" href="${escapeHtml(productUrl(product))}" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</a></h3><p>${escapeHtml(details)}</p><div class="product-card-sizes">${sizeOptions}</div><button class="size-guide-btn" data-item="${escapeHtml(product.name)}">Size Guide</button>${product.in_stock === false ? `<button class="notify-available-btn" data-product-id="${product.id}">Notify when available</button>` : ''}</div><div class="buy"><span class="product-card-price">${priceMarkup(product.price, product.discounted_price)}</span>${action}</div></div></article>`;
   }).join('');
   observeReveals();
   setupImageHoverSlides();
@@ -1136,6 +1136,13 @@ async function loadCatalog(retries = 3) {
       return loadCatalog(retries - 1);
     }
     console.error('Failed to load catalog after retries:', error);
+    if (!lastCatalogSignature) {
+      grid.innerHTML = '<p class="empty-shop">Collections could not be loaded. <button type="button" class="catalog-retry">Try again</button></p>';
+      grid.querySelector('.catalog-retry').addEventListener('click', () => {
+        grid.innerHTML = '<p class="catalog-loading">Loading collections…</p>';
+        loadCatalog();
+      });
+    }
   }
 }
 
@@ -2162,14 +2169,14 @@ async function init() {
     if (!image.closest('.site-header')) image.loading = 'lazy';
     image.decoding = 'async';
   });
-  await checkAuth();
-  updateWishlistUI();
   if (grid) {
     loadCatalog();
     window.setInterval(() => {
       if (document.visibilityState === 'visible') loadCatalog(0);
     }, 30000);
   }
+  await checkAuth();
+  updateWishlistUI();
   if (!document.querySelector('.account-page') && typeof loadOrdersPage === 'function') {
     loadOrdersPage();
   }
