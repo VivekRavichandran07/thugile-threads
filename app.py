@@ -924,7 +924,11 @@ def catalog_for_collection(collection):
     key = (collection or "").strip().casefold()
     if key == "office wear":
         return [product for product in products if is_office_wear(product)]
-    if key in {"festive wear", "ethnic wear"}:
+    if key == "soft silk":
+        return [product for product in products if product["category"].strip().casefold() == "soft silk"]
+    if key == "ethnic wear":
+        return [product for product in products if not is_office_wear(product) and product["category"].strip().casefold() != "soft silk"]
+    if key == "festive wear":
         return [product for product in products if not is_office_wear(product)]
     if key == "pure cotton collections":
         return [product for product in products if product["category"].strip().casefold() == "pure cotton"]

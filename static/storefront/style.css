@@ -1281,7 +1281,7 @@ em,i,cite,.first-order-offer h2 em{font-style:normal}
   --caption-text: var(--shop-ivory);
   --caption-accent: var(--shop-gold);
 }
-.collection-card[data-category="Festive Wear"],
+.collection-card[data-category="Soft Silk"],
 .collection-card[data-category="Raw Silk"] {
   --caption-bg: var(--shop-jamun);
 }

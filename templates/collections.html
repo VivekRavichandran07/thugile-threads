@@ -74,7 +74,7 @@
       <p>Choose the mood, find your fit.</p>
     </div>
     <div class="collections-grid" id="collections-grid"{% if office_wear %} style="display:none"{% endif %}>
-      <div class="collection-card" data-category="Festive Wear"><img src="/static/storefront/assets/Chudidar/GracefulPlumAnarkaliPortrait.webp" data-hover-images="/static/storefront/assets/Chudidar/GracefulPlumAnarkaliPortrait.webp" alt="Festive Wear" loading="lazy"><div><h3>Festive Wear</h3><p>Occasion-ready silhouettes</p></div><span class="card-arrow">↗</span></div>
+      <a class="collection-card" href="/shop/collections?category=Soft%20Silk" data-category="Soft Silk"><img src="/static/storefront/assets/Chudidar/CherryBlossom1.webp" data-hover-images="/static/storefront/assets/Chudidar/CherryBlossom1.webp,/static/storefront/assets/Chudidar/CherryBlossom2.webp,/static/storefront/assets/Chudidar/CherryBlossom3.webp,/static/storefront/assets/Chudidar/CherryBlossom4.webp,/static/storefront/assets/Chudidar/CherryBlossom5.webp" alt="Cherry Blossom soft silk" loading="lazy"><div><h3>Soft Silk</h3><p>Soft silk chudidar sets</p></div><span class="card-arrow">↗</span></a>
       <a class="collection-card" href="/shop/collections?category=Office%20Wear" data-category="Office Wear"><img src="/static/storefront/assets/Chudidar/RoseWine1.webp" data-hover-images="/static/storefront/assets/Chudidar/RoseWine1.webp,/static/storefront/assets/Chudidar/RoseWine2.webp,/static/storefront/assets/Chudidar/RoseWine3.webp,/static/storefront/assets/Chudidar/RoseWine4.webp,/static/storefront/assets/Chudidar/RoseWine5.webp" alt="Office Wear" loading="lazy"><div><h3>Office Wear</h3><p>Polished everyday sets</p></div><span class="card-arrow">↗</span></a>
       <div class="collection-card" data-category="Coord Set"><img src="/static/storefront/assets/Chudidar/SageGreenHeritageElegance.webp" data-hover-images="/static/storefront/assets/Chudidar/SageGreenHeritageElegance.webp" alt="Coord Sets" loading="lazy"><div><h3>Coord Sets</h3><p>Effortlessly matched</p></div><span class="card-arrow">↗</span></div>
       <div class="collection-card" data-category="Casual Kurtas"><img src="/static/storefront/assets/Chudidar/ElegantIndianCourtyardPortrait.webp" data-hover-images="/static/storefront/assets/Chudidar/ElegantIndianCourtyardPortrait.webp,/static/storefront/assets/Chudidar/SageKurtaVerandaPortrait.webp,/static/storefront/assets/Chudidar/ElegantIndianCourtyardPortrait.webp,/static/storefront/assets/Chudidar/SageKurtaVerandaPortrait.webp,/static/storefront/assets/Chudidar/ElegantIndianCourtyardPortrait.webp" alt="Casual Kurtas" loading="lazy"><div><h3>Casual Kurtas</h3><p>Relaxed, everyday ease</p></div><span class="card-arrow">↗</span></div>
@@ -386,7 +386,11 @@
       activeCollection = category;
       const categoryKey = category.trim().toLowerCase();
       let matches;
-      if (categoryKey === 'ethnic wear' || categoryKey === 'festive wear') {
+      if (categoryKey === 'soft silk') {
+        matches = allProducts.filter(product => product.category?.trim().toLowerCase() === 'soft silk');
+      } else if (categoryKey === 'ethnic wear') {
+        matches = allProducts.filter(product => !product.office_wear && product.category?.trim().toLowerCase() !== 'soft silk');
+      } else if (categoryKey === 'festive wear') {
         matches = allProducts.filter(product => !product.office_wear);
       } else if (categoryKey === 'office wear') {
         matches = officeWearPage ? allProducts : [];
