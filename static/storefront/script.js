@@ -994,13 +994,21 @@ function catalogCardImages(product, index) {
   return [...images.slice(coverIndex), ...images.slice(0, coverIndex)];
 }
 
-function renderProducts(products) {
-  if (!grid) return;
-  if (!products.length) {
-    grid.innerHTML = '<p class="empty-shop">No products are available in this size.</p>';
-    return;
-  }
-  grid.innerHTML = products.map((product, index) => {
+function recentCatalogIds(products) {
+  const now = Date.now();
+  return new Set([...products]
+    .filter(product => {
+      const age = now - Date.parse(product.created_at);
+      return Number.isFinite(age) && age >= 0 && age <= 30 * 24 * 60 * 60 * 1000 && product.in_stock;
+    })
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id)
+    .slice(0, 3).map(product => product.id));
+}
+
+function renderCatalogCard(product, index, recentIds) {
+    const colorDescription = (product.color || '').toLowerCase();
+    const badgeTone = /pink|rose|red|peach|coral|mauve/.test(colorDescription) ? 'slate'
+      : /blue|teal|turquoise|green|aqua|navy/.test(colorDescription) ? 'red' : 'blue';
     const details = [product.color, product.category].filter(Boolean).join(' · ') || 'Made with care';
     const action = product.in_stock
       ? `<button data-item="${escapeHtml(product.name)}" data-price="${discountedPrice(product.price, product.discounted_price)}">Add to bag</button>`
@@ -1014,8 +1022,35 @@ function renderProducts(products) {
     const [cover, ...otherImages] = catalogCardImages(product, index);
     const hoverImages = [cover, ...otherImages].join(',');
     const hoverAlt = JSON.stringify([cover, ...otherImages].map(src => productImageAlt(product, src)));
-    return `<article class="product${product.in_stock === false ? ' sold-out' : ''}"><div class="product-image"><img src="${escapeHtml(cover)}" data-hover-images="${escapeHtml(hoverImages)}" data-hover-alt="${escapeHtml(hoverAlt)}" alt="${escapeHtml(productImageAlt(product, cover))}" loading="lazy">${tag}</div><div class="product-info"><div><h3><a class="product-link" href="${escapeHtml(productUrl(product))}" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</a></h3><p>${escapeHtml(details)}</p><div class="product-card-sizes">${sizeOptions}</div><button class="size-guide-btn" data-item="${escapeHtml(product.name)}">Size Guide</button>${product.in_stock === false ? `<button class="notify-available-btn" data-product-id="${product.id}">Notify when available</button>` : ''}</div><div class="buy"><span class="product-card-price">${priceMarkup(product.price, product.discounted_price)}</span>${action}</div></div></article>`;
-  }).join('');
+    return `<article class="product${product.in_stock === false ? ' sold-out' : ''}">
+      <div class="product-image">
+        <img src="${escapeHtml(cover)}" data-hover-images="${escapeHtml(hoverImages)}" data-hover-alt="${escapeHtml(hoverAlt)}" alt="${escapeHtml(productImageAlt(product, cover))}" loading="lazy">
+        ${recentIds.has(product.id) ? `<span class="product-new-badge" data-tone="${badgeTone}">New arrival</span>` : ''}${tag}
+      </div>
+      <div class="product-info">
+        <div class="product-card-copy">
+          <h3><a class="product-link" href="${escapeHtml(productUrl(product))}" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</a></h3>
+          <span class="product-card-price">${priceMarkup(product.price, product.discounted_price)}</span>
+          <p>${escapeHtml(details)}</p>
+        </div>
+        <div class="product-card-sizes">${sizeOptions}</div>
+        <div class="product-card-actions">
+          <button class="size-guide-btn" data-item="${escapeHtml(product.name)}">Size Guide</button>
+          <div class="buy">${action}</div>
+        </div>
+        ${product.in_stock === false ? `<button class="notify-available-btn" data-product-id="${product.id}">Notify when available</button>` : ''}
+      </div>
+    </article>`;
+}
+
+function renderProducts(products) {
+  if (!grid) return;
+  if (!products.length) {
+    grid.innerHTML = '<p class="empty-shop">No products are available in this size.</p>';
+    return;
+  }
+  const recentIds = recentCatalogIds(catalogFilterProducts);
+  grid.innerHTML = products.map((product, index) => renderCatalogCard(product, index, recentIds)).join('');
   observeReveals();
   setupImageHoverSlides();
 }

@@ -1524,3 +1524,198 @@ em,i,cite,.first-order-offer h2 em{font-style:normal}
   outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
+
+/* Keep the catalog cards aligned while preserving their controls. */
+.catalog-product-grid {
+  column-gap: 24px;
+  row-gap: 36px;
+  align-items: stretch;
+}
+.catalog-product-grid > .product {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.catalog-product-grid > .product .product-image {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+}
+.catalog-product-grid .product-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.product-new-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #f3ebdd;
+  color: #351e28;
+  font: 600 11px/1.3 var(--sans);
+  pointer-events: none;
+}
+.catalog-product-grid > .product .product-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 14px 0 0;
+}
+.catalog-product-grid > .product .product-card-copy,
+.catalog-product-grid > .product .buy { display: contents; }
+.catalog-product-grid > .product .product-info h3 {
+  order: 1;
+  margin: 0;
+  min-height: 2.5em;
+  max-height: none;
+  font-size: 18px;
+  line-height: 1.25;
+}
+.catalog-product-grid > .product .product-card-price {
+  order: 2;
+  justify-content: flex-start;
+  margin: 4px 0 0;
+  font-size: 16px;
+}
+.catalog-product-grid > .product .product-info p {
+  order: 3;
+  margin: 6px 0 10px;
+  min-height: 2.9em;
+  line-height: 1.45;
+}
+.catalog-product-grid > .product .product-card-sizes {
+  order: 4;
+  margin: 4px 0 8px;
+}
+.catalog-product-grid > .product .buy button {
+  order: 5;
+  align-self: flex-start;
+  margin: 0;
+}
+.catalog-product-grid > .product .size-guide-btn {
+  order: 6;
+  align-self: flex-start;
+  margin: 6px 0 0;
+}
+.catalog-product-grid > .product .notify-available-btn {
+  order: 7;
+  align-self: flex-start;
+  margin: 6px 0 0;
+}
+@supports (grid-template-rows: subgrid) {
+  .catalog-product-grid > .product {
+    display: grid;
+    grid-row: span 8;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+  .catalog-product-grid > .product .product-info { display: contents; }
+  .catalog-product-grid > .product :is(.product-image, .product-info h3, .product-card-price,
+    .product-info p, .product-card-sizes, .buy button, .size-guide-btn, .notify-available-btn) {
+    grid-column: 1;
+  }
+  .catalog-product-grid > .product .product-image { grid-row: 1; }
+  .catalog-product-grid > .product .product-info h3 { grid-row: 2; min-height: 0; margin: 14px 0 0; }
+  .catalog-product-grid > .product .product-card-price { grid-row: 3; }
+  .catalog-product-grid > .product .product-info p { grid-row: 4; min-height: 0; }
+  .catalog-product-grid > .product .product-card-sizes { grid-row: 5; }
+  .catalog-product-grid > .product .buy button { grid-row: 6; }
+  .catalog-product-grid > .product .size-guide-btn { grid-row: 7; }
+  .catalog-product-grid > .product .notify-available-btn { grid-row: 8; }
+}
+@media (max-width: 640px) {
+  .catalog-product-grid { column-gap: 12px; row-gap: 24px; }
+  .catalog-product-grid > .product .product-info h3 { font-size: 16px; }
+  .product-new-badge { top: 8px; left: 8px; padding: 4px 7px; }
+}
+
+/* Compact guide and a wider purchase action beneath the size options. */
+.catalog-product-grid > .product .product-card-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  order: 6;
+  margin-top: 6px;
+  min-width: 0;
+}
+.catalog-product-grid > .product .product-card-actions .size-guide-btn {
+  order: 0;
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 10px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.catalog-product-grid > .product .product-card-actions .buy {
+  order: 1;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+.catalog-product-grid > .product .product-card-actions .buy button {
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+@supports (grid-template-rows: subgrid) {
+  .catalog-product-grid > .product { grid-row: span 7; }
+  .catalog-product-grid > .product .product-card-actions { grid-column: 1; grid-row: 6; }
+  .catalog-product-grid > .product .notify-available-btn { grid-row: 7; }
+}
+/* Color pairs from Sanzo Wada's A Dictionary of Color Combinations. */
+.product-new-badge {
+  background: #12354e;
+  color: #f99d1b;
+  border: 1px solid rgba(255,255,255,.8);
+  box-shadow: 0 2px 6px rgba(0,0,0,.22);
+}
+.product-new-badge[data-tone="slate"] { background: #34454c; color: #f8b6ba; }
+.product-new-badge[data-tone="red"] { background: #82241f; color: #a7d4e4; }
+@media (max-width: 640px) {
+  .catalog-product-grid > .product .product-card-actions { gap: 5px; }
+  .catalog-product-grid > .product .product-card-actions .size-guide-btn { padding: 6px; }
+  .catalog-product-grid > .product .product-card-actions .buy button { padding: 6px 4px; font-size: 11px; }
+}
+
+.catalog-product-grid > .product .product-card-sizes,
+.catalog-product-grid > .product .product-card-actions {
+  width: min(100%, 240px);
+  max-width: none;
+  box-sizing: border-box;
+  margin-inline: auto;
+}
+.catalog-product-grid > .product .product-card-sizes {
+  display: grid;
+  container-type: inline-size;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+.catalog-product-grid > .product .product-card-sizes .size-option {
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  font-size: clamp(8px, 6cqw, 11px);
+}
+.catalog-product-grid > .product .product-card-actions { gap: 12px; }
+.catalog-product-grid > .product .product-card-actions .buy {
+  flex: 1 1 0;
+}
+.collections-page #filtered-products-grid { column-gap: 24px; row-gap: 36px; }
+@media (max-width: 640px) {
+  .collections-page #filtered-products-grid { column-gap: 12px; row-gap: 24px; }
+  .catalog-product-grid > .product .product-card-sizes { gap: 2px; }
+  .catalog-product-grid > .product .product-card-actions { gap: 8px; }
+}
