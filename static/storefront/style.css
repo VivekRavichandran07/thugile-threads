@@ -1488,3 +1488,39 @@ em,i,cite,.first-order-offer h2 em{font-style:normal}
   outline-offset: 2px;
 }
 @media(max-width:640px){.testimonials{padding:44px 4vw 64px}.testimonial-carousel{grid-template-columns:34px minmax(0,1fr) 34px;gap:8px}.testimonial-carousel-button{width:34px;height:34px}.testimonial-carousel-button svg{width:18px;height:18px}.testimonial-grid{gap:12px;padding-bottom:16px}.testimonial{flex-basis:100%;min-height:230px;padding:20px 16px}}
+
+/* Shared storefront typography and readable control colors. */
+:root {
+  --google-sans: var(--sans);
+  --serif: var(--sans);
+  --text-secondary: #51483e;
+  --control-accent: #5d6334;
+  --control-accent-text: #fff;
+  --focus-ring: #243b62;
+}
+.product-info p, .product-page-meta, .product-related-card small,
+.product-card-price small, .catalog-size-option small,
+.product-card-price del, .product-popup-price del, .new-launch-copy .new-launch-price del {
+  color: var(--text-secondary);
+}
+:is(.product-info .size-guide-btn, .size-guide-btn, .buy button.size-guide-btn):not(:disabled) {
+  background: #79502c;
+  color: #fff;
+  border-color: #79502c;
+}
+:is(.product-info .size-guide-btn, .size-guide-btn, .buy button.size-guide-btn):not(:disabled):is(:hover, :focus-visible) {
+  background: var(--shop-ivory);
+  color: var(--shop-ink);
+}
+:is(.buy button[data-item], .add-to-bag-btn):not(:disabled) {
+  background: var(--control-accent);
+  color: var(--control-accent-text);
+}
+:is(.buy button[data-item], .add-to-bag-btn):not(:disabled):is(:hover, :focus-visible) {
+  background: var(--shop-ivory);
+  color: var(--shop-ink);
+}
+:is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}

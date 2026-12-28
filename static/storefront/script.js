@@ -800,6 +800,10 @@ function openProductPopup(product, recordView = true) {
   const availableButtons = [...productSizes.querySelectorAll('.size-option:not(:disabled)')];
   const initialSize = availableButtons.find(button => button.dataset.productId === previousSize) || availableButtons[0];
   initialSize?.classList.add('selected');
+  productSizes.querySelectorAll('.size-option').forEach(button => {
+    button.setAttribute('aria-label', `${product.name}, size ${button.dataset.size}`);
+    button.setAttribute('aria-pressed', String(button === initialSize));
+  });
   if (productQuantity) {
     const quantity = initialSize
       ? (initialSize.dataset.productId === previousSize ? Number(productQuantity.value) : 1)
@@ -808,8 +812,12 @@ function openProductPopup(product, recordView = true) {
   }
   productSizes.querySelectorAll('.size-option').forEach(btn => {
     btn.addEventListener('click', () => {
-      productSizes.querySelectorAll('.size-option').forEach(b => b.classList.remove('selected'));
+      productSizes.querySelectorAll('.size-option').forEach(b => {
+        b.classList.remove('selected');
+        b.setAttribute('aria-pressed', 'false');
+      });
       btn.classList.add('selected');
+      btn.setAttribute('aria-pressed', 'true');
     });
   });
 
@@ -825,16 +833,21 @@ function openProductPopup(product, recordView = true) {
   };
   renderPhotos();
   productThumbnails.innerHTML = images.map((img, i) => `
-    <button class="thumb ${i === currentImageIndex ? 'active' : ''}" data-index="${i}">
-      <img src="${img}" alt="View ${i + 1}" loading="lazy">
+    <button class="thumb ${i === currentImageIndex ? 'active' : ''}" type="button" data-index="${i}" aria-label="Show ${escapeHtml(product.name)} photo ${i + 1}" aria-pressed="${i === currentImageIndex}">
+      <img src="${img}" alt="" loading="lazy">
     </button>
   `).join('');
 
   const selectProductImage = (imageControl) => {
       currentImageIndex = Number(imageControl.dataset.index);
       renderPhotos();
-      productThumbnails.querySelectorAll('.thumb').forEach(t => t.classList.remove('active'));
-      productThumbnails.querySelector(`.thumb[data-index="${currentImageIndex}"]`)?.classList.add('active');
+      productThumbnails.querySelectorAll('.thumb').forEach(t => {
+        t.classList.remove('active');
+        t.setAttribute('aria-pressed', 'false');
+      });
+      const activeThumb = productThumbnails.querySelector(`.thumb[data-index="${currentImageIndex}"]`);
+      activeThumb?.classList.add('active');
+      activeThumb?.setAttribute('aria-pressed', 'true');
       imageControl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
   };
   productThumbnails.querySelectorAll('.thumb').forEach(thumb => thumb.addEventListener('click', () => selectProductImage(thumb)));
@@ -996,7 +1009,7 @@ function renderProducts(products) {
     const availableSizes = product.available_sizes || [];
     const sizeOptions = [...new Set(['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', ...availableSizes, ...(product.sold_out_sizes || [])].map(normalizeCatalogSize))].map(s => {
       const variant = (product.variants || []).find(item => normalizeCatalogSize(item.size) === s);
-      return `<button class="size-option${variant ? '' : ' unavailable'}" data-size="${escapeHtml(s)}" data-product-id="${variant ? variant.id : ''}" data-price="${variant ? discountedPrice(variant.price, variant.discounted_price) : ''}" ${variant ? '' : 'disabled'}>${escapeHtml(s)}</button>`;
+      return `<button type="button" class="size-option${variant ? '' : ' unavailable'}" aria-label="${escapeHtml(product.name)}, size ${escapeHtml(s)}" aria-pressed="false" data-size="${escapeHtml(s)}" data-product-id="${variant ? variant.id : ''}" data-price="${variant ? discountedPrice(variant.price, variant.discounted_price) : ''}" ${variant ? '' : 'disabled'}>${escapeHtml(s)}</button>`;
     }).join('');
     const [cover, ...otherImages] = catalogCardImages(product, index);
     const hoverImages = [cover, ...otherImages].join(',');
@@ -1083,10 +1096,10 @@ function renderNewLaunches(products) {
   }
 
   const renderLaunchSet = (setIndex) => `
-    <div class="new-launch-set">
+    <div class="new-launch-set" ${setIndex ? 'aria-hidden="true"' : ''}>
       ${launches.map((product, index) => `
-        <button class="new-launch-card" type="button" data-product-index="${index}" data-set-index="${setIndex}">
-          <span class="new-launch-image"><img src="${escapeHtml(catalogCardImages(product, index + 1)[0])}" alt="${escapeHtml(productImageAlt(product, catalogCardImages(product, index + 1)[0]))}" loading="lazy"></span>
+        <button class="new-launch-card" type="button" data-product-index="${index}" data-set-index="${setIndex}" aria-label="View ${escapeHtml(product.name)}" ${setIndex ? 'tabindex="-1"' : ''}>
+          <span class="new-launch-image"><img src="${escapeHtml(catalogCardImages(product, index + 1)[0])}" alt="" loading="lazy"></span>
           <span class="new-launch-copy"><strong>${escapeHtml(product.name)}</strong><small class="new-launch-price">${priceMarkup(product.price, product.discounted_price)}</small></span>
         </button>
       `).join('')}
@@ -1160,8 +1173,12 @@ function handleProductCardClick(event) {
 
     if (sizeOption) {
       const card = sizeOption.closest('.product');
-      card.querySelectorAll('.product-card-sizes .size-option').forEach(b => b.classList.remove('selected'));
+      card.querySelectorAll('.product-card-sizes .size-option').forEach(b => {
+        b.classList.remove('selected');
+        b.setAttribute('aria-pressed', 'false');
+      });
       sizeOption.classList.add('selected');
+      sizeOption.setAttribute('aria-pressed', 'true');
       return;
     }
     if (sizeBtn) {
