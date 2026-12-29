@@ -627,6 +627,7 @@ app.add_template_global(product_image_alt)
 def product_image_variants(name, image_url):
     assets_dir = os.path.join(app.static_folder, "storefront", "assets", "Chudidar")
     gallery_stem = {
+        "aavaarampoo": "MaragathaManjal",
         "cherry blossom": "CherryBlossom",
         "maragatha manjal": "MaragathaManjal",
         "naaval": "Naaval",
@@ -1119,6 +1120,10 @@ def product_page_images(product):
 @app.route("/shop/p/<slug>/")
 def product_page(slug):
     catalog = store_catalog()
+    if slug == "maragatha-manjal":
+        renamed = next((item for item in catalog if item["name"].casefold() == "aavaarampoo"), None)
+        if renamed:
+            return redirect(url_for("product_page", slug=renamed["slug"]), code=301)
     product_index, product = next(
         ((index, item) for index, item in enumerate(catalog) if item["slug"] == slug),
         (0, None),
